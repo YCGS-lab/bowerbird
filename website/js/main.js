@@ -8,6 +8,7 @@ import { isOpen } from "./picker.js";
 import { decodeSel, encodeSel } from "./slot.js";
 import { colorEditorOpen } from "./colors-ui.js";
 import { calendarOpen } from "./timecontrol.js";
+import { onTzChange, setTzMode, tzMode } from "./tz.js";
 import { Viewer } from "./viewer.js";
 
 // Skip link: focus the main content without touching the URL's hash (the app's state).
@@ -52,6 +53,8 @@ async function main() {
   const place = new Place(catalog);
   place.current = place.decode(params.get("loc"));
   if (DISPLAYS.includes(params.get("pd"))) place.display = params.get("pd");
+  // times of day in UTC or local time (a link without tz= keeps this browser's setting)
+  if (params.get("tz") === "local" || params.get("tz") === "utc") setTzMode(params.get("tz"));
 
   fitLatitudeAxis();
   const viewer = new Viewer(document.getElementById("viewer"), catalog, place);
@@ -161,6 +164,11 @@ async function main() {
     animation.update();
     saveState();
   });
+  // UTC or local time: every time label and control (as if each image's selection changed)
+  onTzChange(() => {
+    for (const s of [viewer.slots.a, viewer.slots.b, ...grid.slots.map((g) => g.ts), animation.slot]) s?.onChange?.();
+    saveState();
+  });
 
   // #region keyboard
   // ----- keyboard shortcuts -------------------------------------------------
@@ -213,6 +221,7 @@ async function main() {
     }
     if (place.current?.id !== "new-haven") p.set("loc", place.encode());
     if (place.display !== "dot") p.set("pd", place.display);
+    if (tzMode() === "local") p.set("tz", "local");
     const hash = p.toString();
     if (hash !== lastHash) {
       lastHash = hash;

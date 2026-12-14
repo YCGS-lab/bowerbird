@@ -572,6 +572,16 @@ main {
   color: #fff;
 }
 
+/* UTC / Local (tz.js): small, next to a time of day */
+.tz-toggle {
+  flex: none;
+}
+
+.tz-toggle button {
+  padding: 3px 7px;
+  font-size: 0.8667rem;
+}
+
 .slot-tag {
   display: inline-grid;
   place-items: center;

@@ -15,6 +15,7 @@
 import { decodeStyle, encodeStyle, normalizeStyle, STYLE_KEYS } from "./colors.js";
 import { requirement } from "./env.js";
 import { applyFilters, availability, dayRange, daysBetween, dayOf, footprints, interval, keyLabel } from "./time.js";
+import { zoneFor } from "./tz.js";
 
 const C = 2 * Math.PI * 6378137;
 /** Slippy-map zoom (256 px tiles) of a world zoom (2^zoom px per Web Mercator meter). */
@@ -106,6 +107,17 @@ export class Slot {
 
   get time() {
     return this.product?.time ?? null;
+  }
+
+  /** Whether the timesteps have times of day (hourly, or by acquisition time). */
+  get subDaily() {
+    const step = this.time?.step;
+    return step === "hour" || step === "time";
+  }
+
+  /** The time zone to show times of day in (tz.js; the view's center): null for UTC. */
+  get tz() {
+    return this.subDaily ? zoneFor(this.bbox) : null;
   }
 
   /**
@@ -236,7 +248,7 @@ export class Slot {
         message: this.raw?.size ? "No imagery in view passes the filters." : "Timestep not available: no imagery for this area.",
       };
     if (!this.sel.t2 && !this.steps.has(this.sel.t) && this.time.availability.type !== "list")
-      return { kind: "missing", message: `Timestep not available here: no imagery for ${keyLabel(this.sel.t, this.time.step)} in view.` };
+      return { kind: "missing", message: `Timestep not available here: no imagery for ${keyLabel(this.sel.t, this.time.step, { tz: this.tz })} in view.` };
     return null;
   }
 
@@ -279,16 +291,15 @@ export class Slot {
     const { t, t2, o } = this.sel;
     if (!p?.time || !t) return "";
     const step = p.time.step;
-    const lab = (k) => this.steps?.label?.(k) ?? keyLabel(k, step);
     if (!t2) return this.stepLabel(t);
     const px = p.time.window?.options?.find((x) => x.id === "px");
     const how = px ? px.choices.find((c) => c.value === o.px)?.label.toLowerCase() : "";
-    return `${keyLabel(t, step)} to ${keyLabel(t2, step)}${how ? ` (${how} pixel)` : ""}`;
+    return `${keyLabel(t, step, { tz: this.tz })} to ${keyLabel(t2, step, { tz: this.tz })}${how ? ` (${how} pixel)` : ""}`;
   }
 
   /** One timestep's title: its label, and for years / months when the scenes in view were acquired ("2023, flown 5 Jul 2023 (CT)"). */
   stepLabel(t) {
-    const lab = this.steps?.label?.(t) ?? keyLabel(t, this.product.time.step);
+    const lab = this.steps?.label?.(t, this.tz) ?? keyLabel(t, this.product.time.step, { tz: this.tz });
     const acq = this.steps?.get?.(t)?.acquired;
     if (!acq) return lab;
     const parts = acq.regions ? acq.regions.map((r) => `${dayRange(r.first, r.last)} (${r.region})`) : [dayRange(acq.first, acq.last)];

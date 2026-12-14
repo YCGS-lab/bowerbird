@@ -10,6 +10,7 @@
 // for the filters).
 
 import { credential, env } from "./env.js";
+import { localDay, localDayRange, localTime } from "./tz.js";
 
 // --------------------------------------------------------------------------
 // Keys
@@ -55,9 +56,16 @@ export const isoKey = (iso, step) => dateKey(new Date(iso), step);
 /** Day ("YYYY-MM-DD") of a key with a day. */
 export const dayOf = (key) => key.slice(0, 10);
 
-/** Readable timestep, e.g. "18 Sep 2026", "July 2026", "20 Jul 2026, 14:00 UTC". */
-export function keyLabel(key, step, { short = false } = {}) {
+/**
+ * Readable timestep, e.g. "18 Sep 2026", "July 2026", "20 Jul 2026, 14:00 UTC"; with a time zone
+ * `tz` (tz.js), times of day are local: "20 Jul 2026, 10:00 EDT".
+ */
+export function keyLabel(key, step, { short = false, tz = null } = {}) {
   if (!key) return "";
+  if (tz && key.length > 10) {
+    const d = keyStart(key, step);
+    return `${keyLabel(localDay(d, tz), "day")}, ${localTime(d, tz)}`;
+  }
   if (step === "year") return key;
   const y = key.slice(0, 4);
   const mo = +key.slice(5, 7) - 1;
@@ -124,17 +132,32 @@ export class Steps {
     return this.keys.slice(lowerBound(this.keys, a), lowerBound(this.keys, b + "￿"));
   }
 
-  hasDay(day) {
-    return this.dayset.has(day);
+  /** Whether a day has timesteps (with a time zone `tz`: a local day). */
+  hasDay(day, tz = null) {
+    return tz && this.keys[0]?.length > 10 ? this.localDays(tz).has(day) : this.dayset.has(day);
   }
 
   hasMonth(month) {
     return this.monthset.has(month);
   }
 
-  /** Timesteps on a day. */
-  inDay(day) {
-    return this.between(day, day);
+  /** Timesteps on a day (with a time zone `tz`: a local day). */
+  inDay(day, tz = null) {
+    return tz && this.keys[0]?.length > 10 ? (this.localDays(tz).get(day) ?? []) : this.between(day, day);
+  }
+
+  /** Local day -> its timesteps, in a time zone (memoized). */
+  localDays(tz) {
+    if (this.local?.tz !== tz) {
+      const days = new Map();
+      for (const k of this.keys) {
+        const d = localDay(keyStart(k, this.step), tz);
+        if (!days.has(d)) days.set(d, []);
+        days.get(d).push(k);
+      }
+      this.local = { tz, days };
+    }
+    return this.local.days;
   }
 
   /** The timesteps whose entry passes `fn`. */
@@ -142,8 +165,8 @@ export class Steps {
     return new Steps(this.step, [...this.map.values()].filter(fn));
   }
 
-  label(key) {
-    return this.map.get(key)?.label ?? keyLabel(key, this.step);
+  label(key, tz = null) {
+    return this.map.get(key)?.label ?? keyLabel(key, this.step, { tz });
   }
 
   params(key) {
@@ -270,9 +293,9 @@ export class HourlySteps {
     return out;
   }
 
-  hasDay(day) {
-    const d = new Date(`${day}T00:00:00Z`);
-    return d <= this.end && +d + 86400e3 > +this.start;
+  hasDay(day, tz = null) {
+    const [a, b] = tz ? localDayRange(day, tz) : [new Date(`${day}T00:00:00Z`), new Date(Date.parse(`${day}T00:00:00Z`) + 86400e3)];
+    return a <= this.end && b > this.start;
   }
 
   hasMonth(month) {
@@ -280,16 +303,19 @@ export class HourlySteps {
     return d <= this.end && +keyEnd(month, "month") > +this.start;
   }
 
-  inDay(day) {
-    return this.between(`${day}T00:00Z`, `${day}T23:00Z`);
+  inDay(day, tz = null) {
+    if (!tz) return this.between(`${day}T00:00Z`, `${day}T23:00Z`);
+    const [a, b] = localDayRange(day, tz);
+    // (whole hours within the day: a zone at :30 starts its day at the next hour)
+    return this.between(dateKey(new Date(Math.ceil(a / 3600e3) * 3600e3), "hour"), dateKey(new Date(+b - 1), "hour"));
   }
 
   filter() {
     return this;
   }
 
-  label(key) {
-    return keyLabel(key, "hour");
+  label(key, tz = null) {
+    return keyLabel(key, "hour", { tz });
   }
 
   params() {

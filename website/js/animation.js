@@ -31,6 +31,7 @@ import { Picker } from "./picker.js";
 import { Slot, slippyZoom } from "./slot.js";
 import { TILE_CACHE_MAX, prefetchEstimate, prefetchTiles } from "./tiles.js";
 import { dayOf, keyLabel, keyStart } from "./time.js";
+import { bindTzToggle, showTzToggle, TZ_TOGGLE } from "./tz.js";
 
 const MAX_FRAMES = 120;
 const CONCURRENCY = 6;
@@ -79,6 +80,7 @@ export class Animation {
       slider: $("#anim-slider"),
       ticks: $(".anim-ticks"),
       date: $("#anim-date"),
+      tz: $(".anim-tz"),
       play: $("#anim-play"),
       prev: $("#anim-prev"),
       next: $("#anim-next"),
@@ -96,6 +98,8 @@ export class Animation {
     this.el.prev.addEventListener("click", () => this.stepFrame(-1));
     this.el.next.addEventListener("click", () => this.stepFrame(1));
     this.el.speed.addEventListener("change", () => this.playing && this.play());
+    this.el.tz.innerHTML = TZ_TOGGLE;
+    bindTzToggle(this.el.tz);
     root.querySelector("#anim-reset").addEventListener("click", () => this.reset());
     // the colorbar's "Colors" button (mapview.js keyHTML): the color editor
     root.querySelector(".anim-legend").addEventListener("click", (e) => {
@@ -481,7 +485,10 @@ export class Animation {
     // A toggle button: its name stays "Play"; aria-pressed says whether it is playing.
     el.play.setAttribute("aria-pressed", String(this.playing));
     const t = this.frames[this.index];
-    el.date.textContent = t ? (steps?.label(t) ?? keyLabel(t, step)) : "—";
+    const tz = this.slot.tz;
+    el.tz.hidden = !this.slot.subDaily;
+    showTzToggle(el.tz, tz);
+    el.date.textContent = t ? (steps?.label(t, tz) ?? keyLabel(t, step, { tz })) : "—";
     el.slider.setAttribute("aria-valuetext", t ? `${el.date.textContent} (frame ${this.index + 1} of ${n})` : "No frames");
     el.count.textContent = !p?.time
       ? "This image has no time dimension"
@@ -501,11 +508,11 @@ export class Animation {
     const stale = this.loaded && this.loaded !== this.loadKey();
     el.load.textContent = this.loaded && !stale ? "Reload imagery" : "Load imagery";
     el.load.classList.toggle("primary", !this.loaded || stale);
-    const tickKey = this.frames.join();
+    const tickKey = `${this.frames.join()}|${tz}`;
     if (el.ticks.dataset.key !== tickKey) {
       el.ticks.dataset.key = tickKey;
       el.ticks.innerHTML = this.frames
-        .map((k, i) => `<span style="left:${n > 1 ? (100 * i) / (n - 1) : 50}%" title="${esc(steps?.label(k) ?? k)}"></span>`)
+        .map((k, i) => `<span style="left:${n > 1 ? (100 * i) / (n - 1) : 50}%" title="${esc(steps?.label(k, tz) ?? k)}"></span>`)
         .join("");
     }
   }

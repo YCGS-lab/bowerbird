@@ -1,6 +1,7 @@
-// Bundles entry.js (deck.gl) into website/vendor/:
-//   deck-gl.js      the ES module imported by website/js/
-//   versions.json   the resolved package versions in the bundle
+// Bundles the entry points into website/vendor/:
+//   deck-gl.js      deck.gl (entry.js), the ES module imported by website/js/
+//   tz-lookup.js    the time zone at a longitude/latitude (entry-tz.js), for local times
+//   versions.json   the resolved package versions in the bundles
 //
 //   cd scripts/website/vendor && npm ci && npm run build
 
@@ -15,8 +16,11 @@ mkdirSync(out, { recursive: true });
 
 // #region bundle
 const main = await esbuild.build({
-  entryPoints: [join(here, "entry.js")],
-  outfile: join(out, "deck-gl.js"),
+  entryPoints: [
+    { in: join(here, "entry.js"), out: "deck-gl" },
+    { in: join(here, "entry-tz.js"), out: "tz-lookup" },
+  ],
+  outdir: out,
   bundle: true,
   format: "esm",
   platform: "browser",

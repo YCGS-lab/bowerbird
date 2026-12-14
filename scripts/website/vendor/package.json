@@ -1,7 +1,7 @@
 {
   "name": "newhaven-website-vendor",
   "private": true,
-  "description": "Builds website/vendor/: deck.gl as one ES module (see docs/build/vendor.md)",
+  "description": "Builds website/vendor/: deck.gl and tz-lookup as ES modules (see docs/build/vendor.md)",
   "type": "module",
   "scripts": {
     "build": "node build.mjs"
@@ -11,7 +11,8 @@
     "@deck.gl/extensions": "9.4.0",
     "@deck.gl/geo-layers": "9.4.0",
     "@deck.gl/layers": "9.4.0",
-    "@deck.gl/mesh-layers": "9.4.0"
+    "@deck.gl/mesh-layers": "9.4.0",
+    "@photostructure/tz-lookup": "11.8.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
