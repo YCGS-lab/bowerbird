@@ -535,7 +535,7 @@ export class Animation {
         layers.push(...cur.map((l) => (l.clone ? l.clone({ onViewportLoad: () => this.frameLoaded(t) }) : l)));
       } else if (!p.time) layers.push(...productLayers("anim-cur", c, p, this.loading));
     }
-    layers.push(...placeLayers("anim", this.place.current));
+    layers.push(...placeLayers("anim", this.place));
     this.deck.setProps({ viewState: toDeckViewState(this.viewState, c), layers });
     this.chrome.update(this.viewState, w, h);
     showNotices(

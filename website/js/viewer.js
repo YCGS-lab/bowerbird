@@ -298,7 +298,7 @@ export class Viewer {
         if (lens) layers.push(lens);
       }
     }
-    layers.push(...placeLayers("place", this.place.current));
+    layers.push(...placeLayers("place", this.place));
     return layers;
   }
   // #endregion compare-layers

@@ -3,6 +3,9 @@
 // terraform/places).
 //
 // Place: {name, bbox?: [w, s, e, n], point?: [lon, lat], id?: starred id}.
+// How the maps mark it (Place.display): "dot" (its point, or its box's center),
+// "box" (its bounding box) or "hide"; PlaceControls, next to the search box,
+// switch that and go back to the place.
 // A starred place has an id and a bbox; a searched one has a point (a marker
 // on the maps) and usually a bbox. null: no place (the maps go back to the
 // catalog's extent, Greater New Haven).
@@ -30,11 +33,39 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "
 const round = (v) => +v.toFixed(5);
 
 // #region place-state
+export const DISPLAYS = ["dot", "box", "hide"];
+const DISPLAY_KEY = "bowerbird.placeDisplay";
+
 export class Place {
   constructor(catalog) {
     this.catalog = catalog;
     this.listeners = new Set();
+    this.displayListeners = new Set();
     this.current = this.starred("new-haven");
+    const saved = (() => {
+      try {
+        return localStorage.getItem(DISPLAY_KEY);
+      } catch {
+        return null;
+      }
+    })();
+    this.display = DISPLAYS.includes(saved) ? saved : "dot";
+  }
+
+  /** Mark the place with a dot, its box, or not at all (the maps redraw; the view stays). */
+  setDisplay(display) {
+    if (!DISPLAYS.includes(display) || display === this.display) return;
+    this.display = display;
+    try {
+      localStorage.setItem(DISPLAY_KEY, display);
+    } catch {
+      // private mode: the URL still has it
+    }
+    for (const fn of this.displayListeners) fn(display);
+  }
+
+  onDisplayChange(fn) {
+    this.displayListeners.add(fn);
   }
 
   /** A starred place, with its bbox filled in. */
@@ -273,3 +304,59 @@ export class SearchBox {
   }
 }
 // #endregion search-box
+
+// #region place-controls
+const DISPLAY_LABELS = { dot: "Dot", box: "Box", hide: "Hidden" };
+const DISPLAY_ICONS = { dot: "◉", box: "▢", hide: "⊘" };
+
+/**
+ * Next to the search box: how the place is marked on the maps (a radio group: dot, box,
+ * hidden) and "go to the place" (every map back to it). `onRecenter()` moves the maps.
+ */
+export class PlaceControls {
+  constructor(host, place, { onRecenter } = {}) {
+    this.place = place;
+    host.innerHTML = `
+      <div class="segmented place-display" role="radiogroup" aria-label="Mark the place on the maps">
+        ${DISPLAYS.map(
+          (d) => `<button type="button" role="radio" data-display="${d}" title="Place marker: ${DISPLAY_LABELS[d].toLowerCase()}"
+            aria-label="${DISPLAY_LABELS[d]}"><span aria-hidden="true">${DISPLAY_ICONS[d]}</span></button>`,
+        ).join("")}
+      </div>
+      <button type="button" class="pill place-recenter" title="Center the maps on the place (0)"><span aria-hidden="true">⌖</span> Go to place</button>`;
+    this.buttons = [...host.querySelectorAll("[data-display]")];
+    this.recenter = host.querySelector(".place-recenter");
+    this.buttons.forEach((b) => b.addEventListener("click", () => place.setDisplay(b.dataset.display)));
+    // A radio group (ARIA APG): one tab stop; arrow keys move to and choose the next option.
+    host.querySelector(".place-display").addEventListener("keydown", (e) => {
+      const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      const enabled = this.buttons.filter((b) => !b.disabled);
+      const i = enabled.indexOf(document.activeElement);
+      if (i < 0 || !d) return;
+      e.preventDefault();
+      const b = enabled[(i + d + enabled.length) % enabled.length];
+      place.setDisplay(b.dataset.display);
+      b.focus();
+    });
+    this.recenter.addEventListener("click", () => onRecenter?.());
+    place.onChange(() => this.render());
+    place.onDisplayChange(() => this.render());
+    this.render();
+  }
+
+  render() {
+    const p = this.place.current;
+    for (const b of this.buttons) {
+      const d = b.dataset.display;
+      const on = d === this.place.display;
+      // A box needs one (a place found as a point only has none).
+      b.disabled = d === "box" && !p?.bbox;
+      b.setAttribute("aria-checked", String(on));
+      b.tabIndex = on ? 0 : -1;
+    }
+    this.recenter.disabled = !p;
+    this.recenter.title = p ? `Center the maps on ${p.name} (0)` : "No place selected";
+    this.recenter.setAttribute("aria-label", p ? `Go to ${p.name}` : "Go to place");
+  }
+}
+// #endregion place-controls

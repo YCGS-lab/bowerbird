@@ -307,6 +307,54 @@ main:focus {
   background: rgba(255, 255, 255, 0.12);
 }
 
+.pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- place marker and "go to place" (location.js PlaceControls) ---------- */
+
+.place-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.place-display {
+  border: 1.5px solid #fff;
+  border-radius: 18px;
+}
+
+.place-controls .place-display button {
+  min-width: 32px;
+  min-height: 30px;
+  padding: 2px 8px;
+  background: transparent;
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.place-controls .place-display button + button {
+  border-left: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.place-controls .place-display button[aria-checked="true"] {
+  background: #fff;
+  color: var(--yale-blue);
+}
+
+.place-controls .place-display button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.place-controls .place-display button:focus-visible,
+.place-recenter:focus-visible {
+  outline: 3px solid var(--blue-light);
+  outline-offset: 2px;
+}
+
 main {
   position: relative;
   z-index: 1;

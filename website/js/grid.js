@@ -389,7 +389,7 @@ export class Grid {
         layers.push(
           ...productLayers(`${s.uid}-image`, c, p, s.loading, undefined, { time: s.ts.ctx() }),
         );
-      layers.push(...placeLayers(s.uid, this.place.current));
+      layers.push(...placeLayers(s.uid, this.place));
     }
     const deckViewState = toDeckViewState(this.viewState, c);
     const viewState = Object.fromEntries(views.map((v) => [v.id, deckViewState]));

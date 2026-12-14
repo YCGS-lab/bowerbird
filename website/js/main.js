@@ -3,7 +3,7 @@ import { loadCatalog } from "./catalog.js";
 import { initCredentialsDialog, loadEnv, onCredentialsChange } from "./env.js";
 import { Grid } from "./grid.js";
 import { fitLatitudeAxis } from "./mapview.js";
-import { Place, SearchBox } from "./location.js";
+import { DISPLAYS, Place, PlaceControls, SearchBox } from "./location.js";
 import { isOpen } from "./picker.js";
 import { decodeSel, encodeSel } from "./slot.js";
 import { calendarOpen } from "./timecontrol.js";
@@ -50,6 +50,7 @@ async function main() {
   const params = new URLSearchParams(location.hash.slice(1));
   const place = new Place(catalog);
   place.current = place.decode(params.get("loc"));
+  if (DISPLAYS.includes(params.get("pd"))) place.display = params.get("pd");
 
   fitLatitudeAxis();
   const viewer = new Viewer(document.getElementById("viewer"), catalog, place);
@@ -136,11 +137,22 @@ async function main() {
   new SearchBox(document.getElementById("place-search"), place, {
     near: () => centerOf(tab === "grid" ? grid.bounds : tab === "animation" ? animation.bounds : viewer.bounds),
   });
-  // A new place: every map goes there.
-  place.onChange(() => {
+  // A new place, or "Go to place": every map goes there.
+  const goToPlace = () => {
     viewer.reset();
     grid.reset();
     animation.reset();
+  };
+  place.onChange(() => {
+    goToPlace();
+    saveState();
+  });
+  new PlaceControls(document.getElementById("place-controls"), place, { onRecenter: goToPlace });
+  // Dot, box or hidden: the maps redraw where they are.
+  place.onDisplayChange(() => {
+    viewer.update();
+    grid.update();
+    animation.update();
     saveState();
   });
 
@@ -193,6 +205,7 @@ async function main() {
       if (an.to) p.set("to", an.to);
     }
     if (place.current?.id !== "new-haven") p.set("loc", place.encode());
+    if (place.display !== "dot") p.set("pd", place.display);
     const hash = p.toString();
     if (hash !== lastHash) {
       lastHash = hash;

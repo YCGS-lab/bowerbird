@@ -8,7 +8,7 @@
 // 512 * 2^zoom pixels around the world; toDeckViewState / fromDeckViewState
 // convert.
 
-import { ClipExtension, MaskExtension, ScatterplotLayer, SolidPolygonLayer } from "../vendor/deck-gl.js";
+import { ClipExtension, MaskExtension, PathLayer, ScatterplotLayer, SolidPolygonLayer } from "../vendor/deck-gl.js";
 import { productLayers as tileLayers } from "./tiles.js";
 
 // Deepest zoom: 2^6 = 64 screen pixels per Web Mercator meter, i.e. ~5 px per
@@ -278,19 +278,38 @@ export function showNotices(el, notices, onCredentials) {
 // #endregion map-notice
 
 // #region place-marker
-/** A marker at the selected place's point (a searched address or place; none for a starred area). */
+const PLACE_NAVY = [0, 53, 107, 255];
+const PLACE_WHITE = [255, 255, 255, 255];
+
+/**
+ * The selected place on a map, as `place.display` says (location.js): "dot", a marker at its
+ * point (or its box's center, for a starred area); "box", its bounding box outlined (a place
+ * without one gets the dot); "hide", nothing.
+ */
 export function placeLayers(id, place) {
-  if (!place?.point) return [];
+  const display = place?.display ?? "dot";
+  const p = place?.current;
+  if (!p || display === "hide") return [];
+  if (display === "box" && p.bbox) {
+    const [w, s, e, n] = p.bbox;
+    const path = [[w, s], [e, s], [e, n], [w, n], [w, s]];
+    const outline = (sub, color, width) =>
+      new PathLayer({ id: `${id}-place-${sub}`, data: [{ path }], getPath: (d) => d.path, getColor: color, getWidth: width, widthUnits: "pixels" });
+    // a white halo under the navy line, so it shows on dark and light imagery alike
+    return [outline("halo", PLACE_WHITE, 5), outline("box", PLACE_NAVY, 2.5)];
+  }
+  const point = p.point ?? (p.bbox && [(p.bbox[0] + p.bbox[2]) / 2, (p.bbox[1] + p.bbox[3]) / 2]);
+  if (!point) return [];
   return [
     new ScatterplotLayer({
       id: `${id}-place`,
-      data: [place],
+      data: [{ point }],
       getPosition: (d) => d.point,
       getRadius: 6,
       radiusUnits: "pixels",
-      getFillColor: [255, 255, 255, 255],
+      getFillColor: PLACE_WHITE,
       stroked: true,
-      getLineColor: [0, 53, 107, 255],
+      getLineColor: PLACE_NAVY,
       getLineWidth: 2.5,
       lineWidthUnits: "pixels",
     }),
