@@ -13,6 +13,7 @@
 // animation tab fills ahead of time (prefetchTiles).
 
 import { BitmapLayer, SolidPolygonLayer, TileLayer } from "../vendor/deck-gl.js";
+import { recolorTile, styleKey } from "./colors.js";
 import { credential, env } from "./env.js";
 
 // Each tile is TILE_SIZE x TILE_SIZE pixels; on high-DPI screens tiles are one
@@ -217,7 +218,7 @@ const zoomOffset = (p) => (tileSize(p) === TILE_SIZE ? ZOOM_OFFSET : 0);
  * apart from the background gray of "no scene here"; tiles still loading show neither.
  * `loading` ({start(), end(error), generation}) is told about each tile request.
  */
-function tileLayer(id, product, url, { loading, props, footprints = null }) {
+function tileLayer(id, product, url, { loading, props, footprints = null, colors = null }) {
   const minZoom = product.min_zoom ?? null;
   return new TileLayer({
     id,
@@ -247,7 +248,8 @@ function tileLayer(id, product, url, { loading, props, footprints = null }) {
     },
     // A retry reloads the tiles in view in place: loaded ones come straight from the tile cache,
     // failed ones (never cached) are requested again.
-    updateTriggers: { getTileData: loading?.generation ?? 0 },
+    // New colors redraw the loaded tiles from their images (colors.js), without fetching them again.
+    updateTriggers: { getTileData: loading?.generation ?? 0, renderSubLayers: styleKey(colors) },
     renderSubLayers: (p) => {
       const bounds = tileBounds(p.tile.bbox);
       if (p.data === FAILED) return new FailedTileLayer(p, { id: `${p.id}-failed`, data: null, image: blankImage(), bounds });
@@ -259,7 +261,7 @@ function tileLayer(id, product, url, { loading, props, footprints = null }) {
           new BitmapLayer(p, {
             id: `${p.id}-image`,
             data: null,
-            image: p.data,
+            image: colors ? recolorTile(product, p.data, colors) : p.data,
             bounds,
             textureParameters: product.smooth ? undefined : { minFilter: "nearest", magFilter: "nearest" },
           }),
@@ -275,9 +277,9 @@ function tileLayer(id, product, url, { loading, props, footprints = null }) {
 /**
  * The deck.gl layers of a product: its tile layer, or none until its timestep (and API key, if
  * it needs one) is known. `props` (clip / mask extensions, opacity) go to the layer; `time` is
- * the selected time context (slot.js ctx()).
+ * the selected time context (slot.js ctx()); `colors`, the selection's colors (colors.js style).
  */
-export function productLayers(id, product, { loading, props = {}, time = null } = {}) {
+export function productLayers(id, product, { loading, props = {}, time = null, colors = null } = {}) {
   const url = tileUrl(product, time);
   if (!url) return [];
   // The URL is part of the id: a new timestep or option is a new layer, with its own tiles.
@@ -288,6 +290,7 @@ export function productLayers(id, product, { loading, props = {}, time = null } 
       // show A, not a white fill that washes A out.
       footprints: props.opacity == null ? time?.footprints : null,
       props,
+      colors,
     }),
   ];
 }

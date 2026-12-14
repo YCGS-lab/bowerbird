@@ -4,13 +4,15 @@
 // (credentials, cloud, coverage, zoom). Used by every map: viewer A and B,
 // grid slots, the animation.
 //
-// Selection: {id, t, t2, o: {option: value}, f: {filter: value}, auto}
+// Selection: {id, t, t2, o: {option: value}, f: {filter: value}, auto, c}
 //   t:    timestep key, or null with auto = true: the latest with data in view
 //   t2:   end of a window (key), or null
+//   c:    colors (colors.js style: palette, range...), or null for the product's own
 // A new selection follows the latest timestep with data in view.
-// URL form (encodeSel / decodeSel): "<id>@<t>..<t2>;px=median;cc=30"; no time
-// (or "@latest", from older links): the latest.
+// URL form (encodeSel / decodeSel): "<id>@<t>..<t2>;px=median;cc=30;cm=viridis;cr=20,35"; no
+// time (or "@latest", from older links): the latest.
 
+import { decodeStyle, encodeStyle, normalizeStyle, STYLE_KEYS } from "./colors.js";
 import { requirement } from "./env.js";
 import { applyFilters, availability, dayRange, daysBetween, dayOf, footprints, interval, keyLabel } from "./time.js";
 
@@ -30,7 +32,7 @@ export function coverageMiss(p, bbox) {
 // #region selection
 export function newSel(catalog, id) {
   const p = catalog.get(id);
-  return { id: p ? id : null, t: null, t2: null, o: defaultOptions(p), f: defaultFilters(p), auto: true };
+  return { id: p ? id : null, t: null, t2: null, o: defaultOptions(p), f: defaultFilters(p), auto: true, c: null };
 }
 
 export function defaultOptions(p) {
@@ -52,6 +54,7 @@ export function encodeSel(catalog, s) {
   const f = defaultFilters(p);
   for (const [k, v] of Object.entries(s.o ?? {})) if (v !== o[k]) extra.push(`${k}=${v}`);
   for (const [k, v] of Object.entries(s.f ?? {})) if (v !== f[k]) extra.push(`${k}=${v}`);
+  extra.push(...encodeStyle(p, s.c));
   return extra.length ? `${out};${extra.join(";")}` : out;
 }
 
@@ -68,11 +71,14 @@ export function decodeSel(catalog, str) {
     const [t, t2] = time.split("..");
     Object.assign(s, { t, t2: p.time.window ? t2 || null : null, o: defaultOptions(p), f: defaultFilters(p), auto: false });
   }
+  const colors = {};
   for (const kv of extra) {
     const [k, v] = kv.split("=");
     if (k in s.o) s.o[k] = v;
     else if (k in s.f) s.f[k] = Number(v);
+    else if (STYLE_KEYS.has(k)) colors[k] = v;
   }
+  s.c = decodeStyle(p, colors);
   return s;
 }
 // #endregion selection
@@ -110,7 +116,8 @@ export class Slot {
     const prev = this.product;
     const p = this.catalog.get(id);
     const same = keepTime && prev && p && prev.dataset === p.dataset && JSON.stringify(prev.time) === JSON.stringify(p.time);
-    this.sel = same ? { ...this.sel, id: p.id } : newSel(this.catalog, id);
+    // (colors are the product's own again: another product has another colorbar)
+    this.sel = same ? { ...this.sel, id: p.id, c: null } : newSel(this.catalog, id);
     if (!same) {
       this.raw = this.steps = null;
       this.stepsError = null;
@@ -121,7 +128,7 @@ export class Slot {
 
   setSel(sel) {
     const prev = this.product;
-    this.sel = { ...sel };
+    this.sel = { c: null, ...sel };
     if (!prev || prev.dataset !== this.product?.dataset) this.raw = this.steps = null;
     this.refresh(0);
     this.onChange?.();
@@ -137,6 +144,12 @@ export class Slot {
     this.sel = s;
     if (patch.f && this.raw) this.steps = applyFilters(this.raw, this.time, this.sel.f);
     this.resolve();
+    this.onChange?.();
+  }
+
+  /** Change the colors (colors.js style; null: the product's own). */
+  setColors(style) {
+    this.sel = { ...this.sel, c: normalizeStyle(this.product, style) };
     this.onChange?.();
   }
 

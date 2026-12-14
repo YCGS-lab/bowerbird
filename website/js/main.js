@@ -6,6 +6,7 @@ import { fitLatitudeAxis } from "./mapview.js";
 import { DISPLAYS, Place, PlaceControls, SearchBox } from "./location.js";
 import { isOpen } from "./picker.js";
 import { decodeSel, encodeSel } from "./slot.js";
+import { colorEditorOpen } from "./colors-ui.js";
 import { calendarOpen } from "./timecontrol.js";
 import { Viewer } from "./viewer.js";
 
@@ -73,6 +74,7 @@ async function main() {
   if (!a.id) Object.assign(a, decodeSel(catalog, defaultImage(catalog)));
   viewer.setSel("a", a);
   if (params.get("mode")) viewer.setMode(params.get("mode"));
+  if (params.get("cs") === "0") viewer.setSyncColors(false);
   if (params.get("b")) {
     viewer.setSel("b", decodeSel(catalog, params.get("b")));
     viewer.setCompare(true);
@@ -86,7 +88,11 @@ async function main() {
         .map((s) => decodeSel(catalog, s)),
     });
   }
-  if (params.get("anim")) animation.restore(params.get("anim"), params.get("from"), params.get("to"));
+  if (params.get("anim")) {
+    // "<id>[;cm=...;cr=...]": the image and its colors (slot.js encodeSel)
+    const as = decodeSel(catalog, params.get("anim"));
+    animation.restore(as.id, params.get("from"), params.get("to"), as.c);
+  }
   // #endregion url-restore
 
   // ----- tabs -----------------------------------------------------------
@@ -162,7 +168,7 @@ async function main() {
     // Only while the open tab's panel or its map has focus, not page-wide (WCAG 2.1.4); never while
     // typing, or on a control with its own use for the key (Space presses a button, arrows move a
     // slider; on a map, arrows pan it).
-    if (e.ctrlKey || e.metaKey || e.altKey || isOpen() || calendarOpen() || !(e.target instanceof Element)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || isOpen() || calendarOpen() || colorEditorOpen() || !(e.target instanceof Element)) return;
     const panel = document.getElementById(tab);
     const onMap = e.target.matches("canvas") && !e.key.startsWith("Arrow");
     const inPanel = panel.contains(e.target) || e.target.id === "main" || (tab === "grid" && !!e.target.closest("#grid-deck"));
@@ -192,6 +198,7 @@ async function main() {
     if (v.b) {
       p.set("b", encodeSel(catalog, v.b));
       p.set("mode", v.mode);
+      if (!v.syncColors) p.set("cs", "0");
     }
     const g = grid.state;
     if (g.slots.some((s) => s?.id)) {
@@ -200,7 +207,7 @@ async function main() {
     }
     const an = animation.state;
     if (an.id) {
-      p.set("anim", an.id);
+      p.set("anim", encodeSel(catalog, { id: an.id, auto: true, o: {}, f: {}, c: an.c }));
       if (an.from) p.set("from", an.from);
       if (an.to) p.set("to", an.to);
     }

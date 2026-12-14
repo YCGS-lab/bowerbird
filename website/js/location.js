@@ -323,7 +323,7 @@ export class PlaceControls {
             aria-label="${DISPLAY_LABELS[d]}"><span aria-hidden="true">${DISPLAY_ICONS[d]}</span></button>`,
         ).join("")}
       </div>
-      <button type="button" class="pill place-recenter" title="Center the maps on the place (0)"><span aria-hidden="true">⌖</span> Go to place</button>`;
+      <button type="button" class="pill place-recenter" title="Center the maps on the place (0)"><span aria-hidden="true">⌖</span><span class="label"> Go to place</span></button>`;
     this.buttons = [...host.querySelectorAll("[data-display]")];
     this.recenter = host.querySelector(".place-recenter");
     this.buttons.forEach((b) => b.addEventListener("click", () => place.setDisplay(b.dataset.display)));

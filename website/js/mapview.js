@@ -9,6 +9,7 @@
 // convert.
 
 import { ClipExtension, MaskExtension, PathLayer, ScatterplotLayer, SolidPolygonLayer } from "../vendor/deck-gl.js";
+import { recolorable, styledColorbar } from "./colors.js";
 import { productLayers as tileLayers } from "./tiles.js";
 
 // Deepest zoom: 2^6 = 64 screen pixels per Web Mercator meter, i.e. ~5 px per
@@ -136,10 +137,10 @@ export function overlayProps(catalog, { opacity, clipX, maskId } = {}) {
 
 /**
  * The product's layers (see tiles.js); `overlay` as for overlayProps; `extra`:
- * {time} (the selected time context).
+ * {time} (the selected time context), {colors} (the selection's colors, colors.js).
  */
-export function productLayers(id, catalog, product, loading, overlay, { time = null } = {}) {
-  return tileLayers(id, product, { loading, props: overlayProps(catalog, overlay), time });
+export function productLayers(id, catalog, product, loading, overlay, { time = null, colors = null } = {}) {
+  return tileLayers(id, product, { loading, props: overlayProps(catalog, overlay), time, colors });
 }
 
 /** Lon / lat [w, s, e, n] of a w x h px map at a world view state. */
@@ -508,7 +509,7 @@ function extArrow(side, color) {
     <path d="${d}" fill="${esc(color)}" stroke="#000" stroke-width="1" stroke-linejoin="miter" /></svg>`;
 }
 
-function colorbarHTML(cb) {
+function colorbarHTML(cb, edit = null) {
   const log = cb.scale === "log";
   const f = (v) => (log ? Math.log(v / cb.vmin) / Math.log(cb.vmax / cb.vmin) : (v - cb.vmin) / (cb.vmax - cb.vmin));
   const ticks = cb.ticks
@@ -519,9 +520,14 @@ function colorbarHTML(cb) {
   const stops = cb.colors.map((c, i) => `${c} ${((i / (cb.colors.length - 1)) * 100).toFixed(2)}%`).join(",");
   const under = ["min", "both"].includes(cb.extend);
   const over = ["max", "both"].includes(cb.extend);
+  // `edit`: the map's id for the color editor (colors-ui.js), which this button opens
+  const btn =
+    edit != null
+      ? `<button type="button" class="cb-edit" data-cb-edit="${esc(edit)}" aria-haspopup="dialog" title="Change the palette or range (in your browser)"><span aria-hidden="true">🎨</span> Colors</button>`
+      : "";
   return `
     <div class="colorbar">
-      <div class="cb-label">${esc(cb.label)}</div>
+      <div class="cb-label"><span>${esc(cb.label)}</span>${btn}</div>
       <div class="cb-bar">
         ${under ? extArrow("under", cb.under) : ""}
         <span class="cb-ramp" style="background:linear-gradient(to right,${stops})"></span>
@@ -562,11 +568,15 @@ function creditsHTML(p, catalog, versions) {
     .join(`<span class="source-version" title="Collection of the acquisitions shown">${html}</span>`);
 }
 
-/** Colorbar or legend, plus the source block: the product's description (bands, units) and credits. */
-export function keyHTML(p, catalog, { tag = "", source = true, versions = null } = {}) {
+/**
+ * Colorbar or legend, plus the source block: the product's description (bands, units) and credits.
+ * `colors`: the selection's colors (colors.js style), drawn in the colorbar; `edit`: the map's id,
+ * for a "Colors" button that opens the color editor (colorbars only).
+ */
+export function keyHTML(p, catalog, { tag = "", source = true, versions = null, colors = null, edit = null } = {}) {
   const parts = [];
   const cb = catalog.colorbar(p);
-  if (cb) parts.push(colorbarHTML(cb));
+  if (cb) parts.push(colorbarHTML(colors ? styledColorbar(p, colors) : cb, recolorable(p) ? edit : null));
   if (p.legend) parts.push(legendHTML(p.legend));
   if (p.key_note) parts.push(`<div class="key-note">${esc(p.key_note)}</div>`);
   // Where the scene footprints are known (STAC / CMR searches), the map tells apart three kinds of

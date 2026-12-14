@@ -77,6 +77,11 @@
               <button data-mode="spy" role="radio" aria-checked="false" tabindex="-1" title="B is shown inside a lens that follows the cursor">Spy</button>
             </div>
             <input type="range" id="opacity-slider" class="off" min="0" max="100" value="50" aria-label="Opacity of B" />
+            <!-- Shown when A and B are the same quantity (e.g. land surface temperature): one palette and range for both -->
+            <label class="toggle sync-colors off" title="Same palette and range for A and B (they measure the same quantity)">
+              <input type="checkbox" id="sync-colors" checked />
+              <span>Sync colors</span>
+            </label>
           </div>
         </div>
         <div class="viewer-titles"></div>

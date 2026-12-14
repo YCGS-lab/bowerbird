@@ -174,6 +174,21 @@ main:focus {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+/* the tabs keep their width; the place search gives way */
+@media (min-width: 761px) and (min-height: 501px) {
+  .tabs-nav {
+    flex-shrink: 0;
+  }
+}
+
+/* medium widths: "Go to place" is just ⌖ (its aria-label names the place) */
+@media (min-width: 761px) and (max-width: 1199px) {
+  .place-recenter .label {
+    display: none;
+  }
 }
 
 /* ---------- place search (location.js) ---------- */
@@ -184,6 +199,8 @@ main:focus {
   display: flex;
   align-items: center;
   width: clamp(180px, 24vw, 320px);
+  min-width: 150px;
+  flex-shrink: 1;
   border: 1.5px solid #fff;
   border-radius: 18px;
 }
@@ -931,8 +948,44 @@ main {
   justify-self: end;
 }
 
-/* the opacity slider keeps its place while off, so changing mode moves nothing */
-#opacity-slider.off {
+/* the tools wrap to two lines (mode, then opacity and Sync colors) rather than squeeze time */
+.compare-tools {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 360px;
+}
+
+/* Medium widths: no room for a third column, so the Compare toggle and the tools share a row
+   under the images (A | time A, B | time B, toggle | tools) */
+@media (min-width: 901px) and (max-width: 1279px) {
+  .viewer-controls {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .viewer-controls > .slot-controls:not(.compare-controls) {
+    grid-area: 1 / 1;
+  }
+  .viewer-controls > #time-a {
+    grid-area: 1 / 2;
+  }
+  .viewer-controls > .slot-controls.compare-controls {
+    grid-area: 2 / 1;
+  }
+  .viewer-controls > #time-b {
+    grid-area: 2 / 2;
+  }
+  .viewer-controls > .compare-main {
+    grid-area: 3 / 1;
+    justify-self: start;
+  }
+  .viewer-controls > .compare-tools {
+    grid-area: 3 / 2;
+    max-width: none;
+  }
+}
+
+/* the opacity slider and "Sync colors" keep their places while off, so nothing else moves */
+.compare-tools .off {
   visibility: hidden;
 }
 
@@ -1779,6 +1832,140 @@ body.grid-active .axis {
 .tc-help {
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+/* ---------- color editor (colors-ui.js) ---------- */
+
+.cb-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cb-edit {
+  padding: 1px 8px;
+  border: 1px solid var(--control-border);
+  border-radius: 2px;
+  background: var(--panel);
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--yale-blue);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cb-edit:hover {
+  background: var(--gray-100, #f4f4f4);
+}
+
+.source-version strong {
+  font-weight: 600;
+}
+
+.colors-popup {
+  position: fixed;
+  z-index: 50;
+  width: 320px;
+  padding: 10px 12px 12px;
+  background: var(--panel);
+  border: 1px solid var(--gray-300);
+  border-radius: 2px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.2);
+  font-size: 0.8667rem;
+}
+
+.ce-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ce-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.ce-sub,
+.ce-help {
+  margin: 2px 0 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.ce-help {
+  margin: 4px 0 0;
+}
+
+.ce-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.ce-row.ce-check {
+  justify-content: flex-start;
+}
+
+.ce-row select {
+  min-width: 0;
+  max-width: 200px;
+  padding: 3px 6px;
+  border: 1px solid var(--control-border);
+  border-radius: 2px;
+  background: var(--panel);
+}
+
+.ce-preview {
+  height: 12px;
+  margin: 2px 0 8px;
+  border: 1px solid #000;
+}
+
+.ce-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+  margin: 6px 0;
+  padding: 6px 8px 8px;
+  border: 1px solid var(--line);
+}
+
+.ce-range legend {
+  padding: 0 4px;
+}
+
+.ce-range label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ce-range input[type="number"] {
+  width: 100%;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid var(--control-border);
+  border-radius: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ce-range input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.ce-range .ce-help {
+  grid-column: 1 / -1;
+}
+
+.ce-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .time-popup {
