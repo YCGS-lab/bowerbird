@@ -56,7 +56,10 @@ def test_nisar_balanced_low_zoom_uses_frequency_b():
     assert p["variables"] == ["HHHH", "HVHV"]
     assert p["expression"] == ["10*log10(b1);10*log10(b2);10*log10(b1/b2)"]
     assert p["rescale"] == ["-20,0", "-30,5", "2,18"]
-    assert p["temporal"] == ["2026-07-17T00:00:01Z/2026-07-17T23:59:59Z"]
+    assert p["temporal"] == ["2026-12-03T00:00:01Z/2026-12-03T23:59:59Z"]
+    # V1, then provisional: one value, split by the CMR backend (granules.py)
+    assert p["collection_concept_id"] == ["C3622241360-ASF,C2854338529-ASF"]
+    assert p["attribute"] == ["string,FREQUENCY_A_POLARIZATION,HV", "string,FREQUENCY_B_POLARIZATION,HV"]
     assert r.pinned
 
 

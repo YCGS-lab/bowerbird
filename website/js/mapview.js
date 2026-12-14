@@ -544,8 +544,26 @@ function legendHTML(lg) {
 }
 
 // #region key-html
+/**
+ * A product's credits as HTML. A source read from several collections names the versions drawn
+ * at "{version}" (`versions`, from slot.versions()): "V1", "provisional" in bold (data not yet
+ * final), "V1 + provisional" when the view mixes them; all of them, with a slash, until known.
+ */
+function creditsHTML(p, catalog, versions) {
+  const credits = [p.source, ...catalog.attributions(p)].filter(Boolean).join(". ");
+  if (!credits.includes("{version}")) return esc(credits);
+  const all = Object.values(p.time?.availability?.versions ?? {});
+  const shown = versions?.length ? versions : all;
+  const label = (v) => (/provisional|beta/i.test(v) ? `<strong>${esc(v)}</strong>` : esc(v));
+  const html = shown.map(label).join(versions?.length ? " + " : " / ");
+  return credits
+    .split("{version}")
+    .map(esc)
+    .join(`<span class="source-version" title="Collection of the acquisitions shown">${html}</span>`);
+}
+
 /** Colorbar or legend, plus the source block: the product's description (bands, units) and credits. */
-export function keyHTML(p, catalog, { tag = "", source = true } = {}) {
+export function keyHTML(p, catalog, { tag = "", source = true, versions = null } = {}) {
   const parts = [];
   const cb = catalog.colorbar(p);
   if (cb) parts.push(colorbarHTML(cb));
@@ -558,8 +576,8 @@ export function keyHTML(p, catalog, { tag = "", source = true } = {}) {
       <span><i class="ek-swatch ek-scene"></i>No data in scene (clouds, water, fill)</span>
       <span><i class="ek-swatch ek-none"></i>No scene</span>
       <span><i class="ek-swatch ek-failed"></i>Failed to load</span></div>`);
-  const credits = [p.source, ...catalog.attributions(p)].filter(Boolean).join(". ");
-  const lines = [p.subtitle && `<div class="source-detail">${esc(p.subtitle)}</div>`, credits && `<div>Source: ${esc(credits)}</div>`];
+  const credits = creditsHTML(p, catalog, versions);
+  const lines = [p.subtitle && `<div class="source-detail">${esc(p.subtitle)}</div>`, credits && `<div>Source: ${credits}</div>`];
   if (source && (p.subtitle || credits)) parts.push(`<div class="source">${lines.filter(Boolean).join("")}</div>`);
   return parts.length ? `${tag}<div class="key-body">${parts.join("")}</div>` : "";
 }

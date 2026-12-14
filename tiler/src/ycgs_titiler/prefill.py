@@ -52,11 +52,12 @@ def granule_times(ds: Dataset, bbox, start: dt.datetime, end: dt.datetime) -> tu
     fills them)."""
     out = []
     failed = 0
+    ids = granules.concept_ids(ds.params["collection_concept_id"])
     t = start
     while t < end:
         t2 = min(timeres.step_range(t, "month")[1], end)
         params = {
-            "collection_concept_id": ds.params["collection_concept_id"],
+            "collection_concept_id": ids if len(ids) > 1 else ids[0],
             "temporal": f"{timeres.iso(t)},{timeres.iso(t2)}",
             "bounding_box": ",".join(map(str, bbox)),
             "page_size": PAGE_SIZE,
@@ -101,7 +102,8 @@ def granule_search(params: list[tuple[str, str]]) -> GranuleSearch:
     for name in GranuleSearch.model_fields:
         if name in values:
             fields[name] = values[name] if name in LIST_FIELDS else values[name][-1]
-    return GranuleSearch(**fields)
+    # as CachedCMRBackend sees it: "A,B" collections as a list
+    return granules.normalize(GranuleSearch(**fields))
 
 
 def coverage_tolerance(ds: Dataset) -> float:
@@ -161,7 +163,7 @@ def fill(s: lookups.Store, query: dict, client: Client, force: bool = False) -> 
             item = None
         if item and item["expires"] > time.time():
             return "cached"
-    search = GranuleSearch.model_validate(query["search"])
+    search = granules.search_model(query["search"])
     try:
         value = _retry(lambda: granules.search_parent(query, client))
     except Exception:
@@ -195,7 +197,7 @@ def plan(
             if pk in seen:
                 continue
             seen.add(pk)
-            search = GranuleSearch.model_validate(query["search"])
+            search = granules.search_model(query["search"])
             settled = lookups.ttl_for(granules.data_end(search)) == lookups.TTL_SETTLED_S
             yield ds_id, query if settled else "recent"
 

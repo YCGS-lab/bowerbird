@@ -182,6 +182,35 @@ export function dayRange(first, last) {
   return first.slice(0, 4) === last.slice(0, 4) ? `${a.slice(0, -5)} – ${b}` : `${a} – ${b}`;
 }
 
+// #region prefer-granules
+// NISAR L2 product names: ..._GCOV_{cycle}_{track}_{A|D}_{frame}_{mode}_{pol}_{obs}_{start}_{end}_{crid}_..._{counter}
+const NISAR_NAME = /^NISAR_L2_[A-Z]+_GCOV_\d{3}_(\d{3})_([AD])_(\d{3})_\w{4}_\w{4}_\w_(\d{8}T\d{6})_\d{8}T\d{6}_\w+_(\d{3})$/;
+
+/** [what a granule shows, its product counter]: the same key is the same acquisition. */
+function acquisitionOf(name) {
+  const m = NISAR_NAME.exec(name);
+  return m ? [`${m[1]}_${m[2]}_${m[3]}_${m[4]}`, +m[5]] : [name, 0];
+}
+
+const entriesReprocessed = (groups) => [...groups.values()].some((g) => g.items.some((i) => acquisitionOf(i.granule)[1] > 1));
+
+/** One item per acquisition: the earliest collection in `ids`, then the highest counter (tiler granules.py prefer()). */
+function preferGranules(items, ids) {
+  const rank = (i) => [ids.indexOf(i.collection) < 0 ? ids.length : ids.indexOf(i.collection), -acquisitionOf(i.granule)[1]];
+  const worse = (x, y) => {
+    const [a, b] = [rank(x), rank(y)];
+    return a[0] - b[0] || a[1] - b[1];
+  };
+  const best = new Map();
+  for (const i of items) {
+    const k = acquisitionOf(i.granule)[0];
+    const cur = best.get(k);
+    if (!cur || worse(i, cur) < 0) best.set(k, i);
+  }
+  return [...best.values()];
+}
+// #endregion prefer-granules
+
 function lowerBound(arr, x) {
   let lo = 0;
   let hi = arr.length;
@@ -336,7 +365,7 @@ export function availability(catalog, product, bbox) {
   else if (a.type === "range") key = `${product.id}|range`;
   else if (a.type === "planet") key = `planet|${a.prefix}|${credential("planet").slice(-6)}`;
   else if (a.type === "stac") key = `stac|${a.collection}|${JSON.stringify(a.query ?? [])}|${time.step}|${box}`;
-  else key = `${a.type}|${a.concept_id}|${time.step}|${box}`;
+  else key = `${a.type}|${(a.concept_ids ?? [a.concept_id]).join(",")}|${(a.attributes ?? []).join(";")}|${time.step}|${box}`;
   if (!cache.has(key)) {
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
     const p = PROVIDERS[a.type](catalog, product, a, box).catch((err) => {
@@ -457,19 +486,22 @@ const PROVIDERS = {
   // #endregion avail-stac
 
   // #region avail-cmr
-  /** CMR granules over the box, grouped by timestep. */
+  /**
+   * CMR granules over the box, grouped by timestep. Several collections (`concept_ids`, in order
+   * of preference) are one search; an acquisition in more than one keeps the preferred
+   * collection's granule (and a reprocessing, _002, over _001), as the tile API does
+   * (tiler granules.py prefer()). Each item has its collection's `version` label, if any.
+   */
   async cmr(catalog, product, a, box) {
     const step = product.time.step;
+    const ids = a.concept_ids ?? [a.concept_id];
     const groups = new Map();
     let searchAfter = null;
     let n = 0;
     while (n < a.max_items) {
-      const p = new URLSearchParams({
-        collection_concept_id: a.concept_id,
-        bounding_box: box.join(","),
-        page_size: "2000",
-        sort_key: "-start_date",
-      });
+      const p = new URLSearchParams({ bounding_box: box.join(","), page_size: "2000", sort_key: "-start_date" });
+      for (const id of ids) p.append("collection_concept_id[]", id);
+      for (const at of a.attributes ?? []) p.append("attribute[]", at);
       const res = await fetch(`https://cmr.earthdata.nasa.gov/search/granules.json?${p}`, {
         headers: searchAfter ? { "CMR-Search-After": searchAfter } : {},
       });
@@ -478,12 +510,19 @@ const PROVIDERS = {
       for (const g of entries) {
         const k = isoKey(g.time_start, step);
         if (!groups.has(k)) groups.set(k, { key: k, items: [] });
-        groups.get(k).items.push({ granule: g.title, start: g.time_start, footprint: cmrRings(g) });
+        groups.get(k).items.push({
+          granule: g.title,
+          start: g.time_start,
+          footprint: cmrRings(g),
+          collection: g.collection_concept_id,
+          version: a.versions?.[g.collection_concept_id] ?? null,
+        });
       }
       n += entries.length;
       searchAfter = res.headers.get("CMR-Search-After");
       if (!searchAfter || entries.length < 2000) break;
     }
+    if (ids.length > 1 || entriesReprocessed(groups)) for (const g of groups.values()) g.items = preferGranules(g.items, ids);
     return new Steps(step, [...groups.values()]);
   },
   // #endregion avail-cmr

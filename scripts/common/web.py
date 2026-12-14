@@ -701,9 +701,24 @@ def avail_stac(source: str, max_items: int = 4000, region: str | None = None, gs
     return a
 
 
-def avail_cmr(concept_id: str, max_items: int = 2000) -> dict:
-    """Timesteps with CMR granules intersecting the view (CMR search, public)."""
-    return dict(type="cmr", concept_id=concept_id, max_items=max_items)
+def avail_cmr(
+    concept_id: str | dict[str, str], max_items: int = 2000, attributes: list[str] | None = None
+) -> dict:
+    """Timesteps with CMR granules intersecting the view (CMR search, public).
+
+    `concept_id`: a collection, or several in order of preference as {concept id: version label}
+    (e.g. {"C...": "V1", "C...": "provisional"}): one search over all of them; where two hold the
+    same acquisition the website keeps the first's granule, as the tile API does, and the source
+    line names the versions drawn ("{version}" in the product's `source`). `attributes`: CMR
+    additional-attribute filters (`attribute[]`), as the tile API's."""
+    out = dict(type="cmr", max_items=max_items)
+    if isinstance(concept_id, dict):
+        out.update(concept_id=next(iter(concept_id)), concept_ids=list(concept_id), versions=dict(concept_id))
+    else:
+        out["concept_id"] = concept_id
+    if attributes:
+        out["attributes"] = list(attributes)
+    return out
 
 
 def avail_planet(prefix: str = "global_monthly_", suffix: str = "_mosaic") -> dict:

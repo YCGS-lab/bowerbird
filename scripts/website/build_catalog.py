@@ -151,7 +151,7 @@ LINKS = {
     "viirs-lst": dict(info="https://www.earthdata.nasa.gov/data/catalog/lpcloud-vnp21a1d-002", data=EARTHDATA_SEARCH.format("C2545314555-LPCLOUD")),
     "goes-lst": dict(info="https://www.star.nesdis.noaa.gov/goesr/product_land_lst.php", data="https://noaa-goes19.s3.amazonaws.com/index.html#ABI-L2-LSTC/"),
     "era5-land": dict(info="https://www.ecmwf.int/en/era5-land", data="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land?tab=download"),
-    "nisar-gcov": dict(info="https://science.nasa.gov/mission/nisar/", data=EARTHDATA_SEARCH.format("C2854338529-ASF")),
+    "nisar-gcov": dict(info="https://science.nasa.gov/mission/nisar/", data=EARTHDATA_SEARCH.format("C3622241360-ASF")),
     "smap": dict(info="https://smap.jpl.nasa.gov/", data="https://nsidc.org/data/spl4smgp/versions/8"),
     "chirps": dict(info="https://www.chc.ucsb.edu/data/chirps3", data="https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/final/sat/"),
     "viirs-nightlights": dict(

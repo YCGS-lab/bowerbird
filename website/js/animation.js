@@ -544,11 +544,12 @@ export class Animation {
       (name) => openCredentials(name),
     );
     const label = t ? this.slot.stepLabel(t) : "";
-    const key = JSON.stringify([p?.id, label]);
+    const versions = t ? this.slot.versions(t, null) : null;
+    const key = JSON.stringify([p?.id, label, versions]);
     if (key !== this.titleKey) {
       this.titleKey = key;
       this.root.querySelector(".anim-title").innerHTML = p ? `<div class="title-block">${titleHTML(p, { time: label, t, native: t ? this.slot.nativeLabel(t) : null })}</div>` : "";
-      this.root.querySelector(".anim-legend").innerHTML = p ? `<div class="key-block">${keyHTML(p, c)}</div>` : "";
+      this.root.querySelector(".anim-legend").innerHTML = p ? `<div class="key-block">${keyHTML(p, c, { versions })}</div>` : "";
     }
     labelMap(this.mapEl, p && `Animation of ${[p.title || p.menu_title, label].filter(Boolean).join(", ")}`, this.place.current);
     this.renderControls();

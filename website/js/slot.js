@@ -282,6 +282,19 @@ export class Slot {
     return `${lab}, flown ${parts.join("; ")}`;
   }
 
+  /**
+   * For a product read from several collections (availability `versions`, e.g. NISAR V1 and
+   * provisional): the version labels of the acquisitions drawn for `t` (to `t2`), in order of
+   * preference; null when that is not known yet (or the product has one collection).
+   */
+  versions(t = this.sel.t, t2 = t === this.sel.t ? this.sel.t2 : null) {
+    const labels = this.time?.availability?.versions;
+    if (!labels || !t || !this.raw) return null;
+    const keys = t2 ? (this.raw.between?.(t, t2) ?? []) : [t];
+    const seen = new Set(keys.flatMap((k) => (this.raw.get(k)?.items ?? []).map((i) => i.version)).filter(Boolean));
+    return seen.size ? Object.values(labels).filter((v) => seen.has(v)) : null;
+  }
+
   /** The resolution of the selected (or `t`'s) year's / month's acquisitions in view ("0.3 m", "0.6 m (MA), 0.3 m (CT)"), or null. */
   nativeLabel(t = this.sel.t) {
     const { t2 } = this.sel;

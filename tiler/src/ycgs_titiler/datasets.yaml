@@ -18,10 +18,14 @@ aoi: [-73.05, 41.25, -72.79, 41.36]
 datasets:
   # region nisar
   nisar-gcov:
-    title: NISAR L2 GCOV, L-band SAR backscatter (provisional)
+    title: NISAR L2 GCOV, L-band SAR backscatter (V1 and provisional)
     description: >-
       RTC gamma0 covariance terms HHHH and HVHV, read from the ASF HDF5
-      granules by titiler-cmr. A date selects that day's granules (newest
+      granules by titiler-cmr. Two collections, in order of preference:
+      NISAR_L2_GCOV_V1 (from November 2025, current) and the earlier
+      NISAR_L2_GCOV_PROVISIONAL_V1 (to 21 October 2026); where both hold an
+      acquisition, V1's granule is read. Dual-polarization granules only
+      (HV in both frequencies). A date selects that day's granules (newest
       first). Renders follow the titiler-cmr-browser NISAR GCOV composites:
       HH = 10 log10(b1) [-20, 0] dB, HV = 10 log10(b2) [-30, 5] dB,
       HH/HV = 10 log10(b1/b2) [2, 18] dB.
@@ -29,18 +33,21 @@ datasets:
     deployment: nasa
     backend: cmr-xarray
     params:
-      collection_concept_id: C2854338529-ASF
+      # V1, then provisional (granules.py: one search, V1 kept for the same acquisition)
+      collection_concept_id: C3622241360-ASF,C2854338529-ASF
       variables: [HHHH, HVHV]
       sort_key: -start_date
+      # single-pol (HH only) granules have no HVHV
+      attribute: ["string,FREQUENCY_A_POLARIZATION,HV", "string,FREQUENCY_B_POLARIZATION,HV"]
     zooms:
       # Frequency B (coarser posting) for overviews, frequency A (10 m) up close.
       - maxzoom: 9
         params: {group: /science/LSAR/GCOV/grids/frequencyB}
       - params: {group: /science/LSAR/GCOV/grids/frequencyA}
-    time: {kind: granule, align: day, default: "2026-07-17"}
+    time: {kind: granule, align: day, default: "2026-12-03"}
     minzoom: 6
     maxzoom: 16
-    settled_after_days: null  # provisional: granules may be reprocessed
+    settled_after_days: null  # granules may be reprocessed (V1 has _002 products)
     renders:
       balanced:
         title: Balanced dual-pol RGB (HH, HV, HH/HV)

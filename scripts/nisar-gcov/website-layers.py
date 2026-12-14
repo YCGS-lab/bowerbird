@@ -33,7 +33,8 @@ vr = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(vr)
 
 DATASET = gr.DATASET
-SOURCE = "NISAR L2 GCOV provisional (NASA JPL / ISRO), ASF DAAC; via titiler-cmr (Development Seed / NASA VEDA)"
+# "{version}": the collections of the acquisitions drawn (V1, provisional), filled in by the website
+SOURCE = "NISAR L2 GCOV {version} (NASA JPL / ISRO), ASF DAAC; via titiler-cmr (Development Seed / NASA VEDA)"
 EXPR = {"hh": "hh", "hv": "hv", "ratio": "hh - hv"}  # channel -> expression of the dB bands
 NATIVE = "10 m posting, L-band frequency A (20 MHz)"
 
@@ -52,7 +53,7 @@ def main():
     meta = dict(
         time=web.time_spec(
             "day",
-            web.avail_cmr(gr.COLLECTION_CONCEPT_ID),
+            web.avail_cmr(gr.COLLECTIONS, attributes=gr.POLARIZATION_FILTER),
             label="Acquisition date",
             window=web.window_spec(
                 90,
