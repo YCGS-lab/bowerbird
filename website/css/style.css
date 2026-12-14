@@ -907,11 +907,46 @@ main {
   gap: 8px;
 }
 
+/* Rows: A, then B when comparing; columns: image | time (takes the rest) | compare tools.
+   Each image's time controls wrap inside their own cell, so a wider set (filters, an hour, the
+   window) for one image never moves the other's. */
 .viewer-controls {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px 18px;
+}
+
+.viewer-controls > .time-host {
+  display: block;
+  min-width: 0;
+}
+
+.viewer-controls > [hidden] {
+  display: none;
+}
+
+.compare-main,
+.compare-tools {
+  justify-self: end;
+}
+
+/* the opacity slider keeps its place while off, so changing mode moves nothing */
+#opacity-slider.off {
+  visibility: hidden;
+}
+
+/* Comparing: room for two lines of time controls in each row, so an image whose controls
+   wrap (filters, the window, a count) doesn't move the map either */
+.comparing .viewer-controls > .time-host {
+  display: flex;
+  align-items: center;
+  min-height: 66px;
+}
+
+.comparing .viewer-controls > .time-host > .time-control {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .control-group {
@@ -2093,6 +2128,14 @@ body.grid-active .tc-advanced {
 }
 
 @media (max-width: 900px) {
+  .viewer-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compare-main,
+  .compare-tools {
+    justify-self: start;
+  }
 }
 
 /* ---------- small screens and high zoom (WCAG 1.4.10 Reflow) ----------

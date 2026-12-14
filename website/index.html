@@ -45,23 +45,30 @@
     <main id="main" tabindex="-1">
       <!-- Single-image viewer, with optional comparison -->
       <section id="viewer" class="tab-panel" role="tabpanel" aria-labelledby="tab-viewer">
+        <!-- A grid: a row for A and, when comparing, one for B (image | time | tools), so one image's
+             controls never move the other's -->
         <div class="viewer-controls">
-          <div class="control-group">
+          <div class="control-group slot-controls">
             <span class="slot-tag tag-a" hidden>A</span>
             <div class="picker-host" id="picker-a"></div>
             <button class="icon-btn" id="prev-a" title="Previous image in this group ([)" aria-label="Previous image in this group">&#9664;</button>
             <button class="icon-btn" id="next-a" title="Next image in this group (])" aria-label="Next image in this group">&#9654;</button>
           </div>
           <div class="time-host" id="time-a"></div>
-          <label class="toggle compare-toggle">
-            <input type="checkbox" id="compare-toggle" />
-            <span>Compare</span>
-          </label>
-          <div class="control-group compare-controls" hidden>
+          <div class="control-group compare-main">
+            <label class="toggle compare-toggle">
+              <input type="checkbox" id="compare-toggle" />
+              <span>Compare</span>
+            </label>
+          </div>
+          <div class="control-group slot-controls compare-controls" hidden>
             <span class="slot-tag tag-b">B</span>
             <div class="picker-host" id="picker-b"></div>
             <button class="icon-btn" id="prev-b" title="Previous image in this group" aria-label="Previous image in this group (B)">&#9664;</button>
             <button class="icon-btn" id="next-b" title="Next image in this group" aria-label="Next image in this group (B)">&#9654;</button>
+          </div>
+          <div class="time-host compare-controls" id="time-b" hidden></div>
+          <div class="control-group compare-tools compare-controls" hidden>
             <button class="btn subtle" id="b-same-as-a" title="Compare through time: B = A's image at its previous date">A, earlier</button>
             <button class="icon-btn" id="swap-ab" title="Swap A and B" aria-label="Swap A and B">&#8646;</button>
             <div class="segmented" id="compare-mode" role="radiogroup" aria-label="Comparison mode">
@@ -69,8 +76,7 @@
               <button data-mode="opacity" role="radio" aria-checked="false" tabindex="-1" title="Fade between A and B">Opacity</button>
               <button data-mode="spy" role="radio" aria-checked="false" tabindex="-1" title="B is shown inside a lens that follows the cursor">Spy</button>
             </div>
-            <input type="range" id="opacity-slider" min="0" max="100" value="50" hidden aria-label="Opacity of B" />
-            <div class="time-host" id="time-b"></div>
+            <input type="range" id="opacity-slider" class="off" min="0" max="100" value="50" aria-label="Opacity of B" />
           </div>
         </div>
         <div class="viewer-titles"></div>

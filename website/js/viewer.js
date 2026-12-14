@@ -157,7 +157,7 @@ export class Viewer {
   setCompare(on) {
     this.compare = on;
     this.root.querySelector("#compare-toggle").checked = on;
-    this.root.querySelector(".compare-controls").hidden = !on;
+    this.root.querySelectorAll(".compare-controls").forEach((el) => (el.hidden = !on));
     this.root.querySelector(".tag-a").hidden = !on;
     this.root.classList.toggle("comparing", on);
     if (on && !this.slots.b.sel.id && this.slots.a.sel.id) this.compareThroughTime();
@@ -196,7 +196,8 @@ export class Viewer {
       b.setAttribute("aria-checked", b.dataset.mode === mode);
       b.tabIndex = b.dataset.mode === mode ? 0 : -1;
     });
-    this.root.querySelector("#opacity-slider").hidden = mode !== "opacity";
+    // (invisible rather than gone, keeping its place: changing mode moves no other control)
+    this.root.querySelector("#opacity-slider").classList.toggle("off", mode !== "opacity");
     this.update();
   }
 
