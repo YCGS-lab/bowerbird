@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- Viewer round (stacked on the single API):
+  - **Place controls** next to the search box: mark the place with a dot, its box or nothing
+    (`pd=` in the URL), and ⌖ Go to place to fit every map back to it.
+  - **NISAR** reads GCOV V1 and the provisional collection in one search per parent tile
+    (V1 preferred, one granule per acquisition, HV granules only), so dates after 21 Oct 2026
+    appear; the source line says V1 or **provisional**. Window renders (median, average)
+    are now cached in the lookup cache too.
+  - **Compare layout**: a grid row per image with reserved space, so changing one image's
+    dataset no longer moves the other's controls or the map.
+  - **Overpass times** in the subtitles of Landsat, NISAR, Black Marble and Planet, as VIIRS
+    has ("~10:00 local solar time").
+  - **Colors**: a colorbar's palette, range, direction and outside-range handling can be
+    changed in the browser (tiles are recolored, not refetched; `cm`, `cr`, `crev`, `cout`
+    in the URL). Comparing two images of the same quantity offers **Sync colors** (on by
+    default): one palette over the overlap of their ranges, e.g. Landsat and VIIRS LST at
+    20-45 °C.
+  - **UTC / Local** toggle for times of day (GOES, ERA5-Land, SMAP): the civil time zone at
+    the map's center (vendored `tz-lookup`); `tz=local` in the URL.
+
 - One API for every map (Docs → Tiler → One API for every map): the tiler's OGC API dispatcher
   (`/xyz/{collection}/{z}/{x}/{y}.png`, `/collections`) renders or fetches every Bowerbird
   map, from this tiler's presets, Planetary Computer, Esri ImageServers, NASA GIBS or

@@ -40,6 +40,35 @@ The ⇆ button swaps A and B, products and times (`Viewer.swap`).
 B's own background keeps A from showing through B's no-data pixels inside
 the swipe or the lens.
 
+### A stable layout <Badge type="tip" text="standard" />
+
+The controls are a CSS grid: a row per image (image | time controls), the
+Compare toggle and the compare tools in a third column. Each image's time
+controls wrap inside their own cell, and while comparing each cell keeps room
+for two lines, so choosing an image with more controls (Landsat's cloud
+filter and Advanced, GOES's hour) never moves the other image's controls or
+the map. The opacity slider and "Sync colors" keep their places while hidden
+(`visibility: hidden`). Between 901 and 1279 px the toggle and the tools share
+a row under the images; below 900 px everything is one column.
+
+### Sync colors <Badge type="warning" text="decision" />
+
+::: code-group
+<<< @/../website/js/viewer.js#color-sync [website/js/viewer.js#color-sync]
+<<< @/../website/js/colors.js#sync [website/js/colors.js#sync]
+:::
+
+Two images of the same quantity (the same colorbar label and scale, e.g.
+Landsat and VIIRS land surface temperature) can be drawn with different
+ranges: Landsat LST is −10 to 45 °C, VIIRS and GOES 20 to 45 °C. For such a
+pair the compare tools show **Sync colors**, on by default: both images use
+A's palette, direction and outside-range setting over the overlap of their
+native ranges (20 to 45 °C here), and an edit to either colorbar
+([Changing a colorbar's colors](./map-views#changing-a-colorbar-s-colors))
+applies to both. Off (`cs=0` in the URL), each is edited on its own. The
+colors are client-side only (the tiles are recolored), so the range can only
+be the overlap.
+
 ### Empty areas in comparisons
 
 The "no data in scene" dots and the red hatching of failed tiles

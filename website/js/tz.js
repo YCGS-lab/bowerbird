@@ -33,6 +33,7 @@ export function setTzMode(m) {
 
 export const onTzChange = (fn) => listeners.add(fn);
 
+// #region zone
 const zones = new Map();
 /** The IANA time zone at a lon / lat (e.g. "America/New_York"), or null. */
 export function zoneAt(lon, lat) {
@@ -54,6 +55,7 @@ export function zoneFor(bbox) {
   if (mode !== "local" || !bbox) return null;
   return zoneAt((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2);
 }
+// #endregion zone
 
 const fmts = new Map();
 function fmt(zone, opts) {

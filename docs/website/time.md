@@ -162,6 +162,31 @@ with an "Enter API key" button for locked datasets:
 
 <<< @/../website/js/timecontrol.js#calendar
 
+### UTC or local time <Badge type="warning" text="decision" />
+
+::: code-group
+<<< @/../website/js/tz.js#zone [website/js/tz.js#zone]
+<<< @/../website/js/tz.js#tz-toggle [website/js/tz.js#tz-toggle]
+:::
+
+Images with times of day (GOES LST hourly, ERA5-Land hourly, SMAP L4
+3-hourly) have a **UTC / Local** toggle next to their time controls and in
+the Animation timeline. Local is the civil time zone at the center of the
+image's map: `tz-lookup` (vendored, 72 kB) gives the IANA zone of a
+longitude and latitude, and `Intl.DateTimeFormat` the time and the zone's
+short name ("14 Dec 2026, 15:00 EST"; outside the US often "GMT+3").
+
+- **Display only.** Keys, the times in the URL and the API's requests stay
+  UTC; `keyLabel(key, step, {tz})`, `Steps.label(key, tz)` and
+  `Steps.inDay(day, tz)` / `hasDay(day, tz)` take the zone. In local time the
+  calendar's days and the time-of-day list are local days, so an evening in
+  New Haven is on its own date, not the next UTC day.
+- **Global.** One setting for every map (`tz=local` in the URL, and
+  localStorage); a link without `tz=` keeps the browser's setting.
+- **Civil time, not solar time.** The overpass times in the subtitles
+  ("~13:30 local solar time") are solar times, which follow longitude; the
+  toggle uses the clock time people read, with its daylight saving.
+
 ## From a timestep to tiles
 
 The time context (`slot.ctx()`: timestep, window as ISO times, options,
