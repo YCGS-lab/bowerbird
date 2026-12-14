@@ -47,7 +47,7 @@ def main():
     products = {
         "radiance": web.product(
             title="VIIRS Black Marble night lights",
-            subtitle="VNP46A4 annual composite, near-nadir, snow-free",
+            subtitle="Nighttime overpass (~01:30 local solar time); VNP46A4 annual composite, near-nadir, snow-free",
             native="15 arc-seconds (~350 × 460 m at New Haven)",
             source=SOURCE,
             landmark_color="cyan",

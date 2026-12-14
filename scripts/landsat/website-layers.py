@@ -32,6 +32,8 @@ _spec.loader.exec_module(vr)
 
 DATASET = "landsat"
 SOURCE = "Landsat 8-9 OLI/TIRS Collection 2 Level-2 (USGS), via Microsoft Planetary Computer"
+# Equator crossing of Landsat 8 and 9 (descending node, 10:00 ± 15 min)
+OVERPASS = "Morning overpass (~10:00 local solar time)"
 
 # region live-stretches
 # Reflectance ranges per band (R, G, B order of each composite)
@@ -94,7 +96,7 @@ def main():
         combo = ", ".join(vr.BAND_LABEL[a] for a in assets)
         products[product] = web.product(
             title=TITLES[product],
-            subtitle=f"R, G, B = {combo}; surface reflectance",
+            subtitle=f"{OVERPASS}; R, G, B = {combo}; surface reflectance",
             native="30 m",
             source=SOURCE,
             landmark_color="yellow" if product == "truecolor" else "white",
@@ -102,7 +104,7 @@ def main():
         )
     products["lst"] = web.product(
         title="Landsat 8-9 land surface temperature",
-        subtitle="TIRS B10 surface temperature (L2 ST_B10)",
+        subtitle=f"{OVERPASS}; TIRS B10 surface temperature (L2 ST_B10)",
         native="100 m TIRS, resampled to 30 m by USGS",
         source=SOURCE,
         landmark_color="cyan",
