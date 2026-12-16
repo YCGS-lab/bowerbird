@@ -2185,6 +2185,22 @@ body.grid-active .tc-advanced {
   border-radius: 2px;
 }
 
+/* "Load imagery" and "Reload imagery" take the same width (the longer one, hidden, sizes the
+   button). A label that changed the button's width could re-wrap the controls, resize the map,
+   change the area in view and with it the label: a loop, redrawing every frame. */
+.anim-load {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.anim-load > span {
+  grid-area: 1 / 1;
+}
+
+.anim-load-sizer {
+  visibility: hidden;
+}
+
 .anim-count-wrap {
   display: inline-flex;
   flex-direction: column;

@@ -301,7 +301,8 @@ export class Animation {
     const keep = (k) => (k != null && frames.includes(k) ? k : null);
     this.shown = keep(this.shown);
     this.lastDrawn = keep(this.lastDrawn); // the frame drawn before the current one
-    this.drawing = keep(this.drawing); // and the current one    this.renderControls();
+    this.drawing = keep(this.drawing); // and the current one
+    this.renderControls();
     this.update();
   }
   // #endregion anim-frames
@@ -506,7 +507,7 @@ export class Animation {
     el.size.textContent = size.text;
     el.size.classList.toggle("warn", size.warn);
     const stale = this.loaded && this.loaded !== this.loadKey();
-    el.load.textContent = this.loaded && !stale ? "Reload imagery" : "Load imagery";
+    el.load.querySelector(".anim-load-label").textContent = this.loaded && !stale ? "Reload imagery" : "Load imagery";
     el.load.classList.toggle("primary", !this.loaded || stale);
     const tickKey = `${this.frames.join()}|${tz}`;
     if (el.ticks.dataset.key !== tickKey) {

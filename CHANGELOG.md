@@ -20,6 +20,16 @@
     20-45 °C.
   - **UTC / Local** toggle for times of day (GOES, ERA5-Land, SMAP): the civil time zone at
     the map's center (vendored `tz-lookup`); `tz=local` in the URL.
+  - Dates are listed for the **middle 90% of the view**, so a date whose scenes only touch
+    the map's edge (a sliver in one corner) is no longer offered.
+  - With **Max cloud cover** set, "Timestep not available" says whether the cloud cover is
+    why ("… is above 10% cloud cover. Raise Max cloud cover to show it.") or not ("… at any
+    cloud cover").
+  - Animation: after Load imagery, the button's label change no longer re-wraps the controls
+    in a loop (the map was resizing every frame at some window widths).
+  - **UI test** (`scripts/website/ui-test/`, Docs → Build → UI test): a Playwright run through
+    the website, from the default page to every dataset at Niagara Falls and random places,
+    with the comparison modes and the animation.
 
 - One API for every map (Docs → Tiler → One API for every map): the tiler's OGC API dispatcher
   (`/xyz/{collection}/{z}/{x}/{y}.png`, `/collections`) renders or fetches every Bowerbird

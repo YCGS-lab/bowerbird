@@ -158,7 +158,10 @@
           </label>
           <span class="anim-filters"></span>
           <span class="anim-count-wrap"><span class="anim-count"></span><span class="anim-size"></span></span>
-          <button type="button" class="btn primary" id="anim-load" title="Fetch every frame for the area in view ahead of time">Load imagery</button>
+          <!-- Both labels take the same width (the hidden one sizes it): see .anim-load in style.css -->
+          <button type="button" class="btn primary anim-load" id="anim-load" title="Fetch every frame for the area in view ahead of time"
+            ><span class="anim-load-label">Load imagery</span><span class="anim-load-sizer" aria-hidden="true">Reload imagery</span></button
+          >
           <button type="button" class="btn" id="anim-cancel" title="Stop loading (frames already loaded are kept)" hidden>Cancel</button>
           <span class="anim-status visually-hidden" role="status"></span>
           <div class="anim-progress" role="progressbar" aria-label="Loading imagery" aria-valuemin="0" aria-valuemax="100" hidden>
