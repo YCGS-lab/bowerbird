@@ -117,6 +117,7 @@ export default withMermaid(
             { text: "Deployment (AWS)", link: "/build/deploy" },
             { text: "Website and tiler together", link: "/build/complete" },
             { text: "Benchmark", link: "/build/benchmark" },
+            { text: "UI test", link: "/build/ui-test" },
             { text: "Documentation site", link: "/build/docs-site" },
           ],
         },
