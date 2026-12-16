@@ -242,15 +242,54 @@ export class Slot {
     if (!p.time) return null;
     if (this.stepsError) return { kind: "error", message: `Could not list the available dates: ${this.stepsError}` };
     if (!this.steps) return { kind: "loading", message: "Finding imagery for this area…" };
+    // #region filter-messages
+    // With filters (e.g. max cloud cover), the messages say whether they are why (and how to see more).
+    const filters = this.filterText();
     if (!this.sel.t)
       return {
         kind: "empty",
-        message: this.raw?.size ? "No imagery in view passes the filters." : "Timestep not available: no imagery for this area.",
+        message: this.raw?.size
+          ? `No imagery in view at or below ${filters}. Raise ${this.filterLabels()} to see more dates.`
+          : `Timestep not available: no imagery for this area${filters ? ", at any " + this.filterNouns() : ""}.`,
       };
-    if (!this.sel.t2 && !this.steps.has(this.sel.t) && this.time.availability.type !== "list")
-      return { kind: "missing", message: `Timestep not available here: no imagery for ${keyLabel(this.sel.t, this.time.step, { tz: this.tz })} in view.` };
+    if (!this.sel.t2 && !this.steps.has(this.sel.t) && this.time.availability.type !== "list") {
+      const when = keyLabel(this.sel.t, this.time.step, { tz: this.tz });
+      if (filters && this.raw?.has(this.sel.t))
+        return {
+          kind: "missing",
+          message: `Timestep not available at the current ${this.filterNouns()}: the imagery for ${when} in view is above ${filters}. Raise ${this.filterLabels()} to show it.`,
+        };
+      return { kind: "missing", message: `Timestep not available here: no imagery for ${when} in view${filters ? `, at any ${this.filterNouns()}` : ""}.` };
+    }
     return null;
   }
+
+  /** The product's filters that are set below their maximum ("max" filters): [{f, v}]. */
+  activeFilters() {
+    return (this.time?.filters ?? []).filter((f) => f.type === "max" && this.sel.f[f.id] != null && this.sel.f[f.id] < f.max).map((f) => ({ f, v: this.sel.f[f.id] }));
+  }
+
+  /** "10% cloud cover" (the active filters, joined), or "" when none is. */
+  filterText() {
+    return this.activeFilters()
+      .map(({ f, v }) => `${v}${f.unit} ${filterNoun(f)}`)
+      .join(" and ");
+  }
+
+  /** "cloud cover" */
+  filterNouns() {
+    return this.activeFilters()
+      .map(({ f }) => filterNoun(f))
+      .join(" and ");
+  }
+
+  /** "Max cloud cover" (the controls' labels) */
+  filterLabels() {
+    return this.activeFilters()
+      .map(({ f }) => f.label)
+      .join(" and ");
+  }
+  // #endregion filter-messages
 
   /** The time context the layers need (for the selection, or another timestep), or null. */
   ctx(t = this.sel.t, t2 = t === this.sel.t ? this.sel.t2 : null) {
@@ -331,6 +370,9 @@ export class Slot {
   }
 }
 // #endregion slot
+
+/** What a filter limits: "Max cloud cover" -> "cloud cover". */
+const filterNoun = (f) => f.label.replace(/^max(imum)?\s+/i, "").toLowerCase();
 
 /** A window moved to start at `t`, keeping its length. */
 function shiftWindow(sel, t, step) {

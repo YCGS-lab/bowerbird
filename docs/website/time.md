@@ -59,10 +59,15 @@ Keys are strings that sort in time order: `"2023"`, `"2026-07"`,
 
 ## Which timesteps have data in view
 
-`availability(catalog, product, bbox)` lists the timesteps over the area in
-view (rounded out a little, so small pans reuse the last answer; cached;
-for views larger than 2°, only their central 2° box, so searches stay fast
-when zoomed out over a region).
+`availability(catalog, product, bbox)` lists the timesteps over the middle
+90% of the view: 5% comes off each side, so a date whose scenes only touch
+the edge of the map is not listed (a sliver of imagery in one corner of an
+otherwise empty map looks like a bug). The box is then rounded outward, by at
+most 2.5% of the view on each side, so small pans reuse the last answer
+(cached). Views larger than 2° use only their central 2° box, so searches
+stay fast when zoomed out over a region.
+
+<<< @/../website/js/time.js#search-box
 `Steps` is a sorted set with the questions the UI asks (latest, previous /
 next with data, days with data in a month, timesteps of a day);
 `HourlySteps` answers the same for "every hour" without listing 650 000
@@ -134,7 +139,11 @@ grid slot and the animation each have one.
 <<< @/../website/js/slot.js#slot-blocker
 
 `status()` adds the time questions: still listing timesteps, no imagery in
-view, no imagery on the selected date here ("Timestep not available"). The
+view, no imagery on the selected date here ("Timestep not available"). When
+a filter is set (Max cloud cover), the message says whether it is the reason:
+"Timestep not available at the current cloud cover: the imagery for 18 Sep
+2026 in view is above 10% cloud cover. Raise Max cloud cover to show it."
+or "… no imagery for 18 Sep 2026 in view, at any cloud cover." The
 maps draw nothing for the slot and show the reason in the middle of the map,
 with an "Enter API key" button for locked datasets:
 

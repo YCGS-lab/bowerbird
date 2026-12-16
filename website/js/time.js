@@ -377,14 +377,15 @@ const CACHE_MAX = 200;
 
 /**
  * The timesteps of a product with data over `bbox` ([w, s, e, n], degrees):
- * a Promise of Steps / HourlySteps. Cached; boxes are rounded outward a little
- * so that small pans reuse the last answer.
+ * a Promise of Steps / HourlySteps. The search covers the middle of the view
+ * (insetBox), rounded outward a little so that small pans reuse the last
+ * answer (cached).
  */
 // #region availability
 export function availability(catalog, product, bbox) {
   const time = product.time;
   const a = time.availability;
-  const box = roundBox(capBox(bbox));
+  const box = roundBox(capBox(insetBox(bbox)));
   let key;
   if (a.type === "list") key = `${product.id}|list`;
   else if (a.type === "api") key = `api|${product.collection}`;
@@ -404,6 +405,18 @@ export function availability(catalog, product, bbox) {
 }
 // #endregion availability
 
+// #region search-box
+/**
+ * The middle 90% of the view (5% off each side): a date whose scenes only touch the edge of the
+ * map is not listed (a sliver of imagery in a corner of an otherwise empty map looks like a bug).
+ */
+const AVAIL_INSET = 0.05;
+export function insetBox([w, s, e, n]) {
+  const dx = (e - w) * AVAIL_INSET;
+  const dy = (n - s) * AVAIL_INSET;
+  return [w + dx, s + dy, e - dx, n - dy];
+}
+
 /**
  * The box to list timesteps for: the view, or for large views (zoomed out
  * over a region) its central MAX_AVAIL_DEG, so searches stay fast and the
@@ -418,12 +431,18 @@ function capBox([w, s, e, n]) {
   return [cx - hx, cy - hy, cx + hx, cy + hy];
 }
 
-function roundBox([w, s, e, n]) {
-  const q = Math.max(e - w, n - s) / 8 || 0.01;
-  const step = 10 ** Math.floor(Math.log10(q));
+/**
+ * Rounded outward (to a larger box) to a step of at most 1/40 of its shorter side, so rounding
+ * gives back at most 2.5% of the view on each side (the search box is 90-95% of the view).
+ */
+export function roundBox([w, s, e, n]) {
+  const q = Math.min(e - w, n - s) / 40 || 0.001;
+  const p = 10 ** Math.floor(Math.log10(q));
+  const step = [5, 2, 1].map((m) => m * p).find((x) => x <= q); // 1-2-5 steps
   const r = (v, f) => +(f(v / step) * step).toFixed(6);
   return [r(Math.max(-180, w), Math.floor), r(Math.max(-85, s), Math.floor), r(Math.min(180, e), Math.ceil), r(Math.min(85, n), Math.ceil)];
 }
+// #endregion search-box
 
 async function getJSON(url, init, what) {
   const res = await fetch(url, init);
