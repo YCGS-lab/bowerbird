@@ -237,11 +237,26 @@ noaa deployment proxies Planetary Computer for Landsat.
 ```bash
 # in the stack's directory (ycgs-aws-infra), with AWS credentials
 just pmtiles sites --dry-run   # the plan: archives, tiles, estimated cost
-just pmtiles sites             # one Batch job per product
+just pmtiles sites             # one Batch job per product, under a new build prefix
 just pmtiles wait
-just pmtiles index             # index.json in each bucket
+just pmtiles index             # each bucket's index.json -> this build (the API switches within 60 s)
+just pmtiles prune             # delete earlier builds (refuses until index.json names this build)
+just purge <product>           # for each rebuilt product: CloudFront keeps tiles a year
 just pmtiles sample            # (benchmarks) every product's New Haven session sample
 ```
+
+::: warning Archive keys are never reused
+Every `sites`, `sample` or `build` run uploads under a new build prefix
+(`s3://<bucket>/b20261222T1500/<product>/<place>-<time>.webp.pmtiles`;
+`--build <id>` adds to an existing build), and `index` moves the bucket's
+root `index.json` to that build in one write. Never overwrite an archive in
+place: warm router and tiler Lambdas cache each archive's header and
+directories by key, and would read a rebuilt file's bytes at the old
+offsets, serving wrong tiles that CloudFront then keeps for a year. (The
+cache is also keyed on the archive's size, from the index, as a second
+guard.) The first archives (2026-12-02, at the bucket root) were deleted
+for the v0.9.0 round and rebuilt as the first build.
+:::
 
 Which tiles are pre-generated is a data decision, in
 `scripts/pmtiles/sites.yaml`: Bowerbird's bookmarked places (New Haven

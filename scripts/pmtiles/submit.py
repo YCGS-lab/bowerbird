@@ -9,6 +9,7 @@ The deployment's buckets and queues come from the stack's `tiler_pmtiles` output
     ... submit.py --config pmtiles.json sites [--dry-run]   # the bookmarked places (sites.yaml), one job per product
     ... submit.py --config pmtiles.json wait     # until every job submitted with this config has finished
     ... submit.py --config pmtiles.json index    # index.json in each regional bucket (the hybrid reads it)
+    ... submit.py --config pmtiles.json prune    # delete earlier builds, once index.json names this one
 
 (with AWS credentials, e.g. `aws-sso exec -p ... --`). `sample` builds every product's sample: the tiles of a pan +
 zoom session over New Haven at the product's representative time (ycgs_titiler.ogc.path.sample_tiles), not the
@@ -16,13 +17,21 @@ basemaps or Planet, which are only redirected.
 
 Data regions: Landsat (USGS requester-pays bucket) and NASA Earthdata in us-west-2 (nasa); NOAA, CHIRPS and the
 outside providers (NAIP via Planetary Computer, Esri) from us-east-1 (noaa); ERA5 (ECMWF) from eu-central-1 (ecmwf).
-Archives go to the bucket of each product's deployment (--upload auto).
+Archives go to the bucket of each product's deployment.
+
+Builds: every `sample`, `build` or `sites` run uploads under a new build prefix (s3://<bucket>/<build>/<product>/...,
+build `bYYYYMMDDTHHMM`, or --build to add to an existing one), recorded next to the config (<config>.build); `index`
+then points each bucket's root index.json at that build, and `prune` deletes the other builds. Archive keys are never
+overwritten, because warm Lambdas cache each archive's directories by key (tiler/.../ogc/hybrid.py). After a rebuild,
+purge the products' cached tiles in CloudFront (`just purge <product>` in the stack), which keeps tiles a year.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -38,11 +47,37 @@ from ycgs_titiler.ogc import products as P
 DATA_REGION = {"landsat": "nasa", "nisar": "nasa", "smap": "nasa", "viirs": "nasa", "era5": "ecmwf"}
 CONFIG: Path
 JOBS: Path
+BUILD_RE = re.compile(r"^b\d{8}T\d{4}/")
 
 
 def cfg() -> dict:
     c = json.loads(CONFIG.read_text())
     return c.get("value", c)  # `tofu output -json tiler_pmtiles` or its value
+
+
+def build_file() -> Path:
+    return CONFIG.with_suffix(".build")
+
+
+def current_build() -> str:
+    if not build_file().exists():
+        sys.exit(f"no build recorded in {build_file()} (run sample, build or sites first, or pass --build)")
+    return build_file().read_text().strip()
+
+
+def start_build(build: str | None) -> str:
+    """The build to upload to: --build, or a new one (bYYYYMMDDTHHMM, UTC); recorded for index and prune."""
+    build = build or dt.datetime.now(dt.UTC).strftime("b%Y%m%dT%H%M")
+    if not re.fullmatch(r"b\d{8}T\d{4}", build):
+        sys.exit(f"--build must look like b20261222T1500, not {build!r}")
+    build_file().write_text(build + "\n")
+    print(f"build {build}")
+    return build
+
+
+def upload_to(pid: str, build: str) -> str:
+    """s3://<bucket of the product's deployment>/<build>/ (the job appends <product>/)."""
+    return f"s3://{cfg()['buckets'][P.get(pid).deployment]['bucket']}/{build}/"
 
 
 def sample_products() -> list[str]:
@@ -127,21 +162,27 @@ def main() -> None:
     st.add_argument("--dry-run", action="store_true", help="print the plan and its estimated cost, submit nothing")
     st.add_argument("--format", default="webp")
     for x in (s, b, st):
+        x.add_argument("--build", help="upload to this build (default: a new one, bYYYYMMDDTHHMM)")
         x.add_argument("--vcpus", type=int, default=4)
         x.add_argument("--memory", type=int, default=16384)
         x.add_argument("--concurrency", type=int, default=16)
     sub.add_parser("wait")
-    sub.add_parser("index")
+    ix = sub.add_parser("index")
+    ix.add_argument("--build", help="the build to index (default: the last one started with this config)")
+    pr = sub.add_parser("prune")
+    pr.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     CONFIG = a.config
     JOBS = a.config.with_suffix(".jobs.json")
+    if a.cmd in ("sample", "build", "sites") and not getattr(a, "dry_run", False):
+        build = start_build(a.build)
 
     if a.cmd == "sample":
         pids = sample_products() if a.products == "all" else a.products.split(",")
         for pid in pids:
             p = P.get(pid)
             dep = DATA_REGION.get(p.dataset, "noaa")
-            cmd = ["sample", "--products", pid, "--out-dir", "/tmp/out", "--upload", "auto", "--format", a.format,
+            cmd = ["sample", "--products", pid, "--out-dir", "/tmp/out", "--upload", upload_to(pid, build), "--format", a.format,
                    "--landsat-source", "aws", "--concurrency", str(a.concurrency)]
             submit(f"sample-{pid}-{a.format}", dep, cmd, a.vcpus, a.memory)
     elif a.cmd == "build":
@@ -149,7 +190,7 @@ def main() -> None:
         dep = DATA_REGION.get(p.dataset, "noaa")
         out = f"/tmp/out/{a.name}.{a.format}.pmtiles"
         cmd = ["build", "--product", a.product, "--bbox", a.bbox, "--zooms", a.zooms, "--out", out, "--format", a.format,
-               "--upload", "auto", "--landsat-source", "aws", "--concurrency", str(a.concurrency)]
+               "--upload", upload_to(a.product, build), "--landsat-source", "aws", "--concurrency", str(a.concurrency)]
         if a.datetime:
             cmd += ["--datetime", a.datetime]
         submit(f"{a.name}-{a.product}-{a.format}", dep, cmd, a.vcpus, a.memory)
@@ -168,7 +209,7 @@ def main() -> None:
                   + ", ".join(f"{e['site']}:{e['datetime'] or 'default'}" for e in entries))
             if not a.dry_run:
                 cmd = ["sites", "--product", pid, "--plan", json.dumps(entries), "--out-dir", "/tmp/out",
-                       "--upload", "auto", "--format", a.format, "--landsat-source", "aws",
+                       "--upload", upload_to(pid, build), "--format", a.format, "--landsat-source", "aws",
                        "--concurrency", str(a.concurrency)]
                 submit(f"sites-{pid}-{a.format}", DATA_REGION.get(P.get(pid).dataset, "noaa"), cmd, a.vcpus,
                        a.memory)
@@ -192,13 +233,31 @@ def main() -> None:
             d = states[j["id"]]
             dur = (d.get("stoppedAt", 0) - d.get("startedAt", 0)) / 1000 if d.get("startedAt") else 0
             print(f"{d['status']:9s} {dur:7.0f} s  {j['name']}  {d.get('statusReason', '')}")
-    else:
-        for dep, info in cfg()["buckets"].items():
-            from ycgs_titiler.pmtiles_build import write_index
+    elif a.cmd == "index":
+        from ycgs_titiler.pmtiles_build import write_index
 
+        build = a.build or current_build()
+        for dep, info in cfg()["buckets"].items():
             boto3.setup_default_session(region_name=info["region"])
-            idx = write_index(info["bucket"], "")
-            print(dep, info["bucket"], {k: len(v) for k, v in idx["products"].items()})
+            idx = write_index(info["bucket"], f"{build}/")
+            print(dep, info["bucket"], build, {k: len(v) for k, v in idx["products"].items()})
+    else:  # prune: every other build (and archives outside any build), once index.json names this build
+        build = current_build()
+        for dep, info in cfg()["buckets"].items():
+            s3 = boto3.client("s3", region_name=info["region"])
+            index = json.loads(s3.get_object(Bucket=info["bucket"], Key="index.json")["Body"].read())
+            keys = [e["key"] for es in index.get("products", {}).values() for e in es]
+            if index.get("prefix") != f"{build}/" or any(not k.startswith(f"{build}/") for k in keys):
+                sys.exit(f"{info['bucket']}: index.json does not name build {build} yet; run index first")
+            old = []
+            for page in s3.get_paginator("list_objects_v2").paginate(Bucket=info["bucket"]):
+                old += [o["Key"] for o in page.get("Contents", []) if o["Key"] != "index.json"
+                        and not o["Key"].startswith(f"{build}/")]
+            print(f"{dep} {info['bucket']}: {len(old)} objects outside {build}/"
+                  + (" (dry run)" if a.dry_run else " deleted"))
+            if not a.dry_run:
+                for i in range(0, len(old), 1000):
+                    s3.delete_objects(Bucket=info["bucket"], Delete={"Objects": [{"Key": k} for k in old[i:i + 1000]]})
 
 
 if __name__ == "__main__":
