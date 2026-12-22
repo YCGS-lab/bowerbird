@@ -26,6 +26,10 @@ bucket's old `image-data/`).
   - **PMTiles builds** each go under their own prefix (`b<UTC time>/`), with `index.json`
     pointing at it; `submit.py prune` deletes older builds after the index moves. Warm
     Lambdas cache archives by key and size, so a rebuild never serves a stale directory.
+    Products build in their deployment's region unless `submit.py` names another (ASTER
+    needs nasa's Earthdata login), and a build where every tile failed fails its Batch job.
+  - Tiles: a 5xx response's body is dropped before the retry, so a failed request no
+    longer stays open (pages over a flaky provider, such as USGS 3DEP, waited a minute).
   - `?service.*` overrides in the page URL work on a local server only (`localhost`): on a
     deployed site a link could send a stored Planet key to any host.
   - Links naming images that were removed (pre-built snapshots, ICESat-2, PRISM, CT
