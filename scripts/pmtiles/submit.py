@@ -47,6 +47,7 @@ from ycgs_titiler.ogc import products as P
 DATA_REGION = {"landsat": "nasa", "nisar": "nasa", "smap": "nasa", "viirs": "nasa", "era5": "ecmwf"}
 CONFIG: Path
 JOBS: Path
+BUILD: str | None = None  # the build being submitted (start_build)
 BUILD_RE = re.compile(r"^b\d{8}T\d{4}/")
 
 
@@ -72,6 +73,8 @@ def start_build(build: str | None) -> str:
         sys.exit(f"--build must look like b20261222T1500, not {build!r}")
     build_file().write_text(build + "\n")
     print(f"build {build}")
+    global BUILD
+    BUILD = build
     return build
 
 
@@ -136,7 +139,8 @@ def submit(name: str, deployment: str, command: list[str], vcpus: int, memory: i
             {"type": "VCPU", "value": str(vcpus)}, {"type": "MEMORY", "value": str(memory)}]},
         propagateTags=True,
     )
-    job = {"id": r["jobId"], "name": name, "region": b["region"], "deployment": deployment, "submitted": time.time()}
+    job = {"id": r["jobId"], "name": name, "region": b["region"], "deployment": deployment, "submitted": time.time(),
+           "build": BUILD}
     jobs = json.loads(JOBS.read_text()) if JOBS.exists() else []
     JOBS.write_text(json.dumps(jobs + [job], indent=1))
     print(f"submitted {name} -> {b['region']} ({r['jobId']})")
@@ -218,7 +222,13 @@ def main() -> None:
         print(f"{'total':20s} {total[0]:18d} tiles  ~${total[1]:5.2f} to build, ~{total[2]:5.2f} GB "
               f"(~${total[2] * S3_GB_MONTH:.2f}/month in S3); 3 months: ~${total[1] + 3 * total[2] * S3_GB_MONTH:.2f}")
     elif a.cmd == "wait":
-        jobs = json.loads(JOBS.read_text())
+        # The current build's jobs only: the file keeps earlier builds' too, which Batch forgets
+        # after about a week (describe_jobs no longer returns them).
+        build = current_build()
+        since = dt.datetime.strptime(build, "b%Y%m%dT%H%M").replace(tzinfo=dt.UTC).timestamp()
+        jobs = [j for j in json.loads(JOBS.read_text()) if j.get("build", build) == build and j["submitted"] >= since]
+        if not jobs:
+            sys.exit(f"no jobs of build {build} in {JOBS}")
         while True:
             states = {}
             for region in {j["region"] for j in jobs}:
@@ -226,7 +236,9 @@ def main() -> None:
                 for i in range(0, len(ids), 100):
                     for d in boto3.client("batch", region_name=region).describe_jobs(jobs=ids[i:i + 100])["jobs"]:
                         states[d["jobId"]] = d
-            pending = [j for j in jobs if states[j["id"]]["status"] not in ("SUCCEEDED", "FAILED")]
+            for j in jobs:  # forgotten by Batch: report it, don't wait for it
+                states.setdefault(j["id"], {"status": "UNKNOWN", "statusReason": "no longer known to Batch"})
+            pending = [j for j in jobs if states[j["id"]]["status"] not in ("SUCCEEDED", "FAILED", "UNKNOWN")]
             print(f"{len(jobs) - len(pending)}/{len(jobs)} finished", flush=True)
             if not pending:
                 break
