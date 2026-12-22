@@ -135,15 +135,49 @@ includes `Origin` (one cached copy of a tile for everyone). What stays:
 - **CloudFront only.** The `X-Origin-Verify` secret is not a CORS check:
   it keeps callers from reaching API Gateway directly, around CloudFront's
   cache and the cost guard.
-- **Cost bounds.** Reserved concurrency per regional tiler, API Gateway
-  throttling and the cost guard (budget alarm, kill switch) cap what
-  anonymous use can cost; CloudFront serves repeated tiles without the
-  Lambdas.
+- **Cost bounds.** Request limits (below) keep each request to about what
+  the website asks for; reserved concurrency per regional tiler, API
+  Gateway throttling and the cost guard (budget alarm, kill switch) cap
+  what anonymous use can cost; CloudFront serves repeated tiles without
+  the Lambdas.
 - **The place search** stays restricted to the website's origin (it is
   billed per request by Amazon Location).
 
 `tiler_cors_origins = null` restores the old behavior (the website's
 origin and `extra_cors_origins` only).
+
+### Request limits <Badge type="warning" text="decision" />
+
+A public API takes requests no website would send, some of them far more
+costly than a tile: a median over years of scenes, a tile at a low zoom
+that covers hundreds of granules, a whole-world map, or nonsense indices
+CloudFront can never answer from cache. Each request is kept to about what
+the website itself asks for, on the OGC API (`/xyz`, `/collections`) and
+on the tiler's own endpoints (`/datasets`, `/cmr`, `/xarray`, `/cog`),
+which stay public. Answers are `400` (with `no-store`), or `404` (cached a
+day, as an empty tile) for a rendered product's tile outside its zooms.
+
+| Limit | Default | Why |
+|---|---|---|
+| Tile zoom | 0-24; x, y within the zoom's grid | Huge zooms cost CPU (2^z) and never repeat |
+| Zooms of a rendered product | one below its min zoom to two above its max | Each zoom down reads four times the granules; above the max there is no new information (the website over-zooms in the browser) |
+| Image size | 2048 px a side (tile size x scale, maps, bbox, preview) | Larger images exceed Lambda's 6 MB response anyway |
+| Map resolution (rendered products) | no coarser than its tiles a zoom below min zoom | A render's cost follows the area read, not the pixels returned |
+| `datetime` interval | start before end; at most 366 days, or the product's window (Landsat 366, NISAR 90) | Window medians and means read every scene in the interval |
+| Intervals on other products | only exactly one time step | Anything else means nothing to them and defeats the cache |
+| Dates | 1900-01-01 to a step (raw endpoints: a year) after now | Nothing exists outside; junk dates are uncacheable misses |
+| `items_limit` | 100 granules (titiler-cmr's default) | Each granule is a read per tile |
+| `exitwhenfull=false`, `skipcovered=false` | only with a `datetime` | Without one, CMR's whole archive over the tile is read |
+
+The defaults are in `tiler/src/ycgs_titiler/limits.py` and can be changed
+per stack without code changes: `tiler_limits` in `terraform/complete`
+(e.g. `{ max_window_days = "180", max_pixels = "1024" }`) becomes
+`YCGS_LIMIT_<NAME>` in every Lambda. Per product, the window is
+`window.max_days` in `products.yaml` (and `max_window_days` of the preset
+in `datasets.yaml`; `scripts/website/build_catalog.py` checks the
+website's windows match), and the zooms are the product's `min_zoom` and
+`max_zoom`. A test (`tiler/tests/test_limits.py`) checks that whatever the
+dispatcher hands the tiler passes the tiler's own limits.
 
 ### Adding authentication later <Badge type="info" text="not implemented" />
 

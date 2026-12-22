@@ -30,6 +30,7 @@ datasets:
       HH = 10 log10(b1) [-20, 0] dB, HV = 10 log10(b2) [-30, 5] dB,
       HH/HV = 10 log10(b1/b2) [2, 18] dB.
     attribution: NISAR (NASA JPL / ISRO), ASF DAAC
+    max_window_days: 90  # the website's longest NISAR window (products.yaml window.max_days)
     deployment: nasa
     backend: cmr-xarray
     params:

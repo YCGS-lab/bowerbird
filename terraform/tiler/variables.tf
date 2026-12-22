@@ -206,6 +206,18 @@ variable "packaging" {
 }
 # endregion packaging
 
+# region limits
+variable "limits" {
+  type        = map(string)
+  description = "Request limits of the public API, overriding the defaults in tiler/src/ycgs_titiler/limits.py: max_zoom, zoom_below, zoom_above, max_pixels, max_window_days, max_items, earliest (each becomes YCGS_LIMIT_<NAME>)"
+  default     = {}
+  validation {
+    condition     = alltrue([for k in keys(var.limits) : contains(["max_zoom", "zoom_below", "zoom_above", "max_pixels", "max_window_days", "max_items", "earliest"], k)])
+    error_message = "limits keys: max_zoom, zoom_below, zoom_above, max_pixels, max_window_days, max_items, earliest."
+  }
+}
+# endregion limits
+
 # region single-api
 variable "ogc" {
   type        = bool

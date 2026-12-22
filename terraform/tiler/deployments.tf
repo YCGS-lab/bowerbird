@@ -56,7 +56,7 @@ locals {
     TITILER_CMR_CORS_ORIGINS = join(",", var.cors_origins)
     }, var.ogc ? {
     YCGS_UPSTREAM_MODE = var.upstream_mode
-  } : {})
+  } : {}, { for k, v in var.limits : "YCGS_LIMIT_${upper(k)}" => tostring(v) })
   # Per deployment: its name (the dispatcher renders only its own products),
   # features, and the region's PMTiles index (hybrid).
   deployment_env = {

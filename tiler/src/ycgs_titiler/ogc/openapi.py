@@ -11,6 +11,7 @@ import html
 from functools import cache
 from typing import Any
 
+from .. import limits as L
 from . import products as P
 
 SCALAR_VERSION = "1.86.1"  # @scalar/api-reference, pinned
@@ -191,9 +192,9 @@ def spec() -> dict[str, Any]:
                                _param("bbox-crs", "query", {"type": "string", "default":
                                       "http://www.opengis.net/def/crs/OGC/1.3/CRS84"},
                                       "CRS84 (longitude, latitude) or EPSG:3857"),
-                               _param("width", "query", {"type": "integer", "minimum": 1, "maximum": 4096,
+                               _param("width", "query", {"type": "integer", "minimum": 1, "maximum": L.limits().max_pixels,
                                                          "default": 1024}, "Pixels"),
-                               _param("height", "query", {"type": "integer", "minimum": 1, "maximum": 4096,
+                               _param("height", "query", {"type": "integer", "minimum": 1, "maximum": L.limits().max_pixels,
                                                           "default": 1024}, "Pixels"),
                                _param("f", "query", {"type": "string", "enum": ["png", "webp", "jpg"]}, "Format"),
                                *time_params],

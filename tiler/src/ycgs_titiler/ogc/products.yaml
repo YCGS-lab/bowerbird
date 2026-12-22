@@ -12,6 +12,9 @@
 #   time        step (year | month | day | hour | time | null), the
 #               representative time (data over New Haven), and how the tiler
 #               preset takes it (interval | instant)
+#   window      {max_days}: a start/end `datetime` interval may be asked for
+#               (window medians and means), up to max_days (limits.py);
+#               without it, only single time steps
 #   render      how Bowerbird colored raw values in the browser before the
 #               single API (reference; server-side styles follow it where the
 #               provider allows, differences in docs/tiler/single-api.md)
@@ -35,6 +38,7 @@ x-landsat: &landsat
   max_zoom: 11
   bounds: null
   time: {step: day, default: "2024-08-27"}
+  window: {max_days: 366}  # start/end intervals (window medians and means) up to this long; the website's too
   pc_base: &landsat_pc
     collection: landsat-c2-l2
     query: [{op: in, args: [{property: platform}, [landsat-8, landsat-9]]}]
@@ -68,6 +72,7 @@ x-nisar: &nisar
   max_zoom: 13
   bounds: null
   time: {step: day, default: "2026-07-17", tiler: interval}
+  window: {max_days: 90}  # as datasets.yaml nisar-gcov max_window_days
 
 products:
   # ---------------------------------------------------------------- basemaps

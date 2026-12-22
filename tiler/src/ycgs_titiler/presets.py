@@ -127,6 +127,9 @@ class Dataset(_Model):
     # ingested or revised): its tiles are then kept a year in CloudFront
     # (YCGS_CACHECONTROL_SETTLED). None: never (provisional data).
     settled_after_days: float | None = 7
+    # Longest `datetime` interval (days) a client may ask for (window medians and means read every
+    # granule in it); None: YCGS_LIMIT_MAX_WINDOW_DAYS (limits.py).
+    max_window_days: float | None = None
     renders: dict[str, Render]
 
     @property

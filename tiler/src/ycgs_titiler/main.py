@@ -28,6 +28,7 @@ from titiler.xarray.factory import TilerFactory
 
 from . import presets, timeres
 from .edge import EdgeMiddleware
+from .limits import RequestLimitsMiddleware
 from .readers import MissingCredentials, MultiVarReader, URLNotAllowed, check_url
 from .router import PresetMiddleware
 from .router import router as presets_router
@@ -149,7 +150,7 @@ def create_app() -> FastAPI:
     # endregion create-app
 
     # region middleware-order
-    # Last added = outermost: Edge -> CORS -> [OGC] -> Preset -> CacheControl -> routes.
+    # Last added = outermost: Edge -> CORS -> Limits -> [OGC] -> Preset -> CacheControl -> routes.
     # Preset sits inside CORS so its own error responses get CORS headers too,
     # and outside CacheControl so its Cache-Control wins.
     app.add_middleware(CacheControlMiddleware, cachecontrol="public, max-age=3600", exclude_path={r"/healthz"})
@@ -164,6 +165,9 @@ def create_app() -> FastAPI:
 
             hybrid = PMTilesSource(settings.pmtiles_index)
         app.add_middleware(OGCMiddleware, hybrid=hybrid)
+    # Public requests to /datasets, /cmr, /xarray and /cog within the limits (limits.py); outside
+    # OGC, so the dispatcher's own rewrites (within stricter per-product limits) pass unchecked.
+    app.add_middleware(RequestLimitsMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[o.strip() for o in settings.cors_origins.split(",")],

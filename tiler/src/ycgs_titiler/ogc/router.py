@@ -42,6 +42,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from .. import limits as L
 from .. import lookups
 from . import openapi
 from . import products as P
@@ -156,6 +157,34 @@ def resolve(pid: str, kind: str, z: int | None, x: int | None, y: int | None, qu
     raise P.ProductError(500, f"unknown provider {provider}")
 
 
+def _renders_here(p: P.Product, query: dict[str, str]) -> bool:
+    """Whether this request is rendered by the tiler (its cost depends on the area and time asked for)."""
+    return (query.get("provider") or p.default_provider) == "tiler"
+
+
+def check_tile_limits(pid: str, z: int, x: int, y: int, query: dict[str, str]) -> None:
+    """limits.py: indices in range (400); a rendered product's tiles only near its zooms (404)."""
+    L.check_tile(z, x, y)
+    p = P.get(pid)
+    if _renders_here(p, query) and not L.zoom_in_range(z, p.min_zoom, p.max_zoom):
+        lim = L.limits()
+        raise L.LimitError(f"{pid} is served at zooms {max(p.min_zoom - lim.zoom_below, 0)}.."
+                           f"{p.max_zoom + lim.zoom_above}", status=404)
+
+
+def check_map_limits(pid: str, bbox3857, width: int, query: dict[str, str]) -> None:
+    """A rendered product's map may be no coarser than its tiles a zoom below min_zoom: the cost of a
+    render follows the area read, not the pixels returned (a whole-world NISAR map reads every granule)."""
+    p = P.get(pid)
+    if not _renders_here(p, query):
+        return
+    lim = L.limits()
+    coarsest = 2 * P.R / P.TILE / 2 ** max(p.min_zoom - lim.zoom_below, 0)  # metres per pixel
+    if (bbox3857[2] - bbox3857[0]) / width > coarsest * 1.0001:
+        raise L.LimitError(f"{pid}: zoom in; maps are served at {coarsest:.0f} m per pixel or finer "
+                           f"(this one: {(bbox3857[2] - bbox3857[0]) / width:.0f})")
+
+
 def hybrid_applies(pid: str, query: dict[str, str]) -> bool:
     """Whether pre-generated PMTiles may answer: they are built with the product's default provider and
     options, so not for another provider, a pixel selection or a cloud cover other than the default."""
@@ -235,6 +264,7 @@ class OGCMiddleware:
                 x = int(t["xx"] or t["tcol"])
                 y = int(t["xy"] or t["trow"])
                 fmt = t["xfmt"] or query.get("f", "png")
+                check_tile_limits(pid, z, x, y, query)
                 if self.hybrid is not None and hybrid_applies(pid, query):
                     hit = await self.hybrid.tile(pid, z, x, y, query)
                     if hit is not None:
@@ -246,11 +276,19 @@ class OGCMiddleware:
             else:
                 pid, fmt = m["id"], query.get("f", "png")
                 bbox, width, height = self._map_args(query)
+                check_map_limits(pid, bbox, width, query)
                 target = await anyio.to_thread.run_sync(
                     lambda: resolve(pid, "map", None, None, None, query, bbox=bbox, width=width, height=height, fmt=fmt))
             if fmt not in FORMATS:
                 raise P.ProductError(400, f"f must be one of {', '.join(FORMATS)}")
             mode = upstream_mode(query) if target is None or target.upstream is None else target.upstream
+        except L.LimitError as e:
+            if e.status == 404:  # outside a rendered product's zooms: as an empty tile, cacheable
+                await _respond(send, 404, {"content-type": "application/json", "cache-control": CACHE_EMPTY},
+                               json.dumps({"detail": e.detail}).encode())
+            else:
+                await _error(send, e.status, e.detail)
+            return
         except P.ProductError as e:
             await _error(send, e.status, e.detail)
             return
@@ -276,8 +314,9 @@ class OGCMiddleware:
             width, height = int(query.get("width", 1024)), int(query.get("height", 1024))
         except (KeyError, ValueError):
             raise P.ProductError(400, "map needs bbox=minx,miny,maxx,maxy (and width, height)") from None
-        if len(bbox) != 4 or not (0 < width <= 4096 and 0 < height <= 4096):
-            raise P.ProductError(400, "bbox needs 4 numbers; width and height 1..4096")
+        if len(bbox) != 4:
+            raise P.ProductError(400, "bbox needs 4 numbers")
+        L.check_pixels(width, height)
         crs = query.get("bbox-crs", "http://www.opengis.net/def/crs/OGC/1.3/CRS84")
         if crs.endswith("3857"):
             return tuple(bbox), width, height

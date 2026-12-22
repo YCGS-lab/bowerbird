@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy", "rasterio", "pyproj", "matplotlib", "pillow"]
+# dependencies = ["numpy", "rasterio", "pyproj", "matplotlib", "pillow", "pyyaml"]
 # ///
 """Write website/catalog.json: the image menu for the web viewer.
 
@@ -306,9 +306,30 @@ def resolve(node: dict, products: dict, seen: set) -> dict | None:
 # endregion load-and-resolve
 
 
+# region window-check
+def check_windows(products: dict) -> None:
+    """The website's time windows (end date up to max_days after the start) must be what the tile API
+    accepts: `window.max_days` in products.yaml (the API answers 400 beyond it, tiler/.../limits.py)."""
+    import yaml
+
+    api = yaml.safe_load((config.REPO / "tiler/src/ycgs_titiler/ogc/products.yaml").read_text())["products"]
+    bad = []
+    for pid, prod in products.items():
+        site = ((prod.get("time") or {}).get("window") or {}).get("max_days")
+        want = (api.get(prod["collection"], {}).get("window") or {}).get("max_days")
+        if site != want:
+            bad.append(f"{pid}: website window {site} days, products.yaml {prod['collection']} window.max_days {want}")
+    if bad:
+        sys.exit("time windows differ from the tile API's:\n  " + "\n  ".join(bad))
+
+
+# endregion window-check
+
+
 def main():
     # region catalog-json
     _, products = load_specs()
+    check_windows(products)
     seen = set()
     tree = [n for n in (resolve(g, products, seen) for g in TREE) if n]
     other = [resolve(item(*pid.split("/", 1), pid.replace("/", ": ")), products, seen) for pid in products if pid not in seen]

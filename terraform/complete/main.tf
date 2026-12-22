@@ -94,6 +94,7 @@ module "tiler" {
   # The single API the website draws every map from (docs/tiler/single-api.md).
   ogc                     = true
   upstream_mode           = var.tiler_upstream_mode
+  limits                  = var.tiler_limits
   router                  = var.tiler_router
   router_memory           = var.tiler_router_memory
   pmtiles                 = var.tiler_pmtiles

@@ -82,6 +82,12 @@ variable "tiler_upstream_mode" {
   default     = "proxy"
 }
 
+variable "tiler_limits" {
+  description = "Request limits of the tiler's public API (see the tiler module's `limits`), e.g. { max_window_days = 180 }; empty: the defaults in limits.py"
+  type        = map(string)
+  default     = {}
+}
+
 variable "tiler_router" {
   description = "A router Lambda in front of each regional tiler (needs tiler_packaging = \"zip\"): metadata, outside providers and PMTiles start in about a second, without the tiler"
   type        = bool
