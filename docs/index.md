@@ -91,7 +91,7 @@ next to the data behind one CloudFront URL (OpenTofu module in
 - `just serve` runs the site locally (Caddy).
 - Terraform puts it on Amazon S3 behind CloudFront.
 - GitHub Actions publishes these docs to
-  [GitHub Pages](https://ycgs-lab.github.io/multi-resolution-new-haven/).
+  [GitHub Pages](https://ycgs-lab.github.io/bowerbird/).
 - A headless-browser benchmark compares two deployments of the site.
 
 → [Build, deploy, test](/build/)

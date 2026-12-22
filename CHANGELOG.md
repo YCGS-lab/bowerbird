@@ -1,6 +1,39 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (unreleased)
+
+Bowerbird gets every map from one API. Upgrading a deployment from 0.8.x: Docs → Build →
+Complete stack (the tiler Lambdas are replaced, from container images to zip packages:
+plan with `-replace` on each region's `aws_lambda_alias.live`, then `just deploy` right
+after the apply, since the site and `env.json`'s `services.api` change together; delete the
+bucket's old `image-data/`).
+
+- Pre-production round:
+  - **ASTER GDEM v3** is back, global and live (Elevation → ASTER GDEM v3): the API's
+    `aster-elevation` and `aster-hillshade` collections, rendered next to the data
+    (titiler's terrain colors over −100 to 300 m; hillshade with a per-zoom vertical scale,
+    preset renders take `zooms` now). Links to `aster-dem/*` keep working.
+  - **Request limits** on the public API, adjustable per stack (`tiler_limits`, env
+    `YCGS_LIMIT_*`): tile indices and zooms (tiles more than one zoom below or two above a
+    tiler-rendered collection's zooms are 404s), image sizes (2048 px), `datetime`
+    intervals (366 days; Landsat 366 and NISAR 90 from `products.yaml` `window`; only
+    single time steps elsewhere), dates (1900 to a year ahead), granule counts
+    (`items_limit` ≤ 100). They cover the OGC API and the raw endpoints (`/datasets`,
+    `/cmr`, `/xarray`, `/cog`), which stay public. Docs → Tiler → One API → Request limits.
+  - A provider error sent as HTTP 200 (Esri's JSON, GIBS's XML) is a 502 and never cached;
+    before, it was kept a year in CloudFront as a tile. The router's `/healthz` no longer
+    shows the tiler's function ARN (the account ID).
+  - **PMTiles builds** each go under their own prefix (`b<UTC time>/`), with `index.json`
+    pointing at it; `submit.py prune` deletes older builds after the index moves. Warm
+    Lambdas cache archives by key and size, so a rebuild never serves a stale directory.
+  - `?service.*` overrides in the page URL work on a local server only (`localhost`): on a
+    deployed site a link could send a stored Planet key to any host.
+  - Links naming images that were removed (pre-built snapshots, ICESat-2, PRISM, CT
+    impervious, Landsat panchromatic) open a "No longer available" notice and show Landsat
+    true color in those slots.
+  - `just deploy` leaves `website/image-data/` out (85 MB the site no longer reads).
+  - README rewritten for the single API; the docs moved with the repository to
+    <https://ycgs-lab.github.io/bowerbird/>.
 
 - Viewer round (stacked on the single API):
   - **Place controls** next to the search box: mark the place with a dot, its box or nothing
@@ -43,7 +76,8 @@
 - The website draws every tile from that API (`services.api` in `env.json`): one tile
   path instead of eight, one host instead of eleven, 34% less JavaScript and a deck.gl-only
   vendor bundle (Docs → Website → One tile API: before and after). Pre-built COGs and the
-  ICESat-2 tool are removed. Some maps look different where the outside provider renders
+  ICESat-2 tool are removed, and with them PRISM, CT impervious surfaces 2023 and Landsat
+  panchromatic (pre-built only, with no API collection yet). Some maps look different where the outside provider renders
   them (3DEP and Connecticut lidar use Esri's color ramps).
 
 - Tiler Lambdas are zip packages on the managed Python 3.14 runtime (`tiler_packaging`,

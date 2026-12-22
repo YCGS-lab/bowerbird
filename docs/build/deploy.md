@@ -63,8 +63,11 @@ git-ignored).
 
 `just deploy` reads `deploy_commands` from the state in the team's S3
 state bucket and runs them. `aws s3 sync --delete` uploads `website/`
-(including `image-data/`, `catalog.json` and `vendor/`) with
-`Cache-Control: public, max-age=300`. The invalidation then clears
+(including `catalog.json` and `vendor/`) with `Cache-Control: public,
+max-age=300`. It leaves out `image-data/`: the dataset specs only feed
+`build_catalog.py`, and the pre-built COGs there are no longer read by the
+site. `--delete` does not remove excluded paths, so a bucket that had them
+keeps them until `aws s3 rm s3://<site bucket>/image-data/ --recursive`. The invalidation then clears
 CloudFront's cache.
 
 ## Test

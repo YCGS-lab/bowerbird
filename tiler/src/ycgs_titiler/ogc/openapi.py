@@ -17,7 +17,7 @@ from . import products as P
 SCALAR_VERSION = "1.86.1"  # @scalar/api-reference, pinned
 
 DESCRIPTION = """\
-Map tiles for every map of [Bowerbird](https://ycgs-lab.github.io/multi-resolution-new-haven/), the Yale Center
+Map tiles for every map of [Bowerbird](https://ycgs-lab.github.io/bowerbird/), the Yale Center
 for Geospatial Solutions' satellite and aerial imagery viewer, from one URL scheme:
 
 ```
@@ -117,7 +117,7 @@ def spec() -> dict[str, Any]:
         },
         "servers": [{"url": "/", "description": "This deployment"}],
         "externalDocs": {"description": "Developer documentation",
-                         "url": "https://ycgs-lab.github.io/multi-resolution-new-haven/tiler/single-api"},
+                         "url": "https://ycgs-lab.github.io/bowerbird/tiler/single-api"},
         "tags": [
             {"name": "Tiles", "description": "Map tiles: XYZ (as web maps use them) and OGC API - Tiles."},
             {"name": "Collections", "description": "The maps: what each shows, its zooms, time steps and "
