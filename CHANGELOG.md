@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0 (unreleased)
+## 0.9.0 (2026-12-22)
 
 Bowerbird gets every map from one API. Upgrading a deployment from 0.8.x: Docs → Build →
 Complete stack (the tiler Lambdas are replaced, from container images to zip packages:
