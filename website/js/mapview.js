@@ -8,7 +8,8 @@
 // 512 * 2^zoom pixels around the world; toDeckViewState / fromDeckViewState
 // convert.
 
-import { ClipExtension, MaskExtension, ScatterplotLayer, SolidPolygonLayer } from "../vendor/deck-gl.js";
+import { ClipExtension, MaskExtension, PathLayer, ScatterplotLayer, SolidPolygonLayer } from "../vendor/deck-gl.js";
+import { recolorable, styledColorbar } from "./colors.js";
 import { productLayers as tileLayers } from "./tiles.js";
 
 // Deepest zoom: 2^6 = 64 screen pixels per Web Mercator meter, i.e. ~5 px per
@@ -136,10 +137,10 @@ export function overlayProps(catalog, { opacity, clipX, maskId } = {}) {
 
 /**
  * The product's layers (see tiles.js); `overlay` as for overlayProps; `extra`:
- * {time} (the selected time context).
+ * {time} (the selected time context), {colors} (the selection's colors, colors.js).
  */
-export function productLayers(id, catalog, product, loading, overlay, { time = null } = {}) {
-  return tileLayers(id, product, { loading, props: overlayProps(catalog, overlay), time });
+export function productLayers(id, catalog, product, loading, overlay, { time = null, colors = null } = {}) {
+  return tileLayers(id, product, { loading, props: overlayProps(catalog, overlay), time, colors });
 }
 
 /** Lon / lat [w, s, e, n] of a w x h px map at a world view state. */
@@ -278,19 +279,38 @@ export function showNotices(el, notices, onCredentials) {
 // #endregion map-notice
 
 // #region place-marker
-/** A marker at the selected place's point (a searched address or place; none for a starred area). */
+const PLACE_NAVY = [0, 53, 107, 255];
+const PLACE_WHITE = [255, 255, 255, 255];
+
+/**
+ * The selected place on a map, as `place.display` says (location.js): "dot", a marker at its
+ * point (or its box's center, for a starred area); "box", its bounding box outlined (a place
+ * without one gets the dot); "hide", nothing.
+ */
 export function placeLayers(id, place) {
-  if (!place?.point) return [];
+  const display = place?.display ?? "dot";
+  const p = place?.current;
+  if (!p || display === "hide") return [];
+  if (display === "box" && p.bbox) {
+    const [w, s, e, n] = p.bbox;
+    const path = [[w, s], [e, s], [e, n], [w, n], [w, s]];
+    const outline = (sub, color, width) =>
+      new PathLayer({ id: `${id}-place-${sub}`, data: [{ path }], getPath: (d) => d.path, getColor: color, getWidth: width, widthUnits: "pixels" });
+    // a white halo under the navy line, so it shows on dark and light imagery alike
+    return [outline("halo", PLACE_WHITE, 5), outline("box", PLACE_NAVY, 2.5)];
+  }
+  const point = p.point ?? (p.bbox && [(p.bbox[0] + p.bbox[2]) / 2, (p.bbox[1] + p.bbox[3]) / 2]);
+  if (!point) return [];
   return [
     new ScatterplotLayer({
       id: `${id}-place`,
-      data: [place],
+      data: [{ point }],
       getPosition: (d) => d.point,
       getRadius: 6,
       radiusUnits: "pixels",
-      getFillColor: [255, 255, 255, 255],
+      getFillColor: PLACE_WHITE,
       stroked: true,
-      getLineColor: [0, 53, 107, 255],
+      getLineColor: PLACE_NAVY,
       getLineWidth: 2.5,
       lineWidthUnits: "pixels",
     }),
@@ -489,7 +509,7 @@ function extArrow(side, color) {
     <path d="${d}" fill="${esc(color)}" stroke="#000" stroke-width="1" stroke-linejoin="miter" /></svg>`;
 }
 
-function colorbarHTML(cb) {
+function colorbarHTML(cb, edit = null) {
   const log = cb.scale === "log";
   const f = (v) => (log ? Math.log(v / cb.vmin) / Math.log(cb.vmax / cb.vmin) : (v - cb.vmin) / (cb.vmax - cb.vmin));
   const ticks = cb.ticks
@@ -500,9 +520,14 @@ function colorbarHTML(cb) {
   const stops = cb.colors.map((c, i) => `${c} ${((i / (cb.colors.length - 1)) * 100).toFixed(2)}%`).join(",");
   const under = ["min", "both"].includes(cb.extend);
   const over = ["max", "both"].includes(cb.extend);
+  // `edit`: the map's id for the color editor (colors-ui.js), which this button opens
+  const btn =
+    edit != null
+      ? `<button type="button" class="cb-edit" data-cb-edit="${esc(edit)}" aria-haspopup="dialog" title="Change the palette or range (in your browser)"><span aria-hidden="true">🎨</span> Colors</button>`
+      : "";
   return `
     <div class="colorbar">
-      <div class="cb-label">${esc(cb.label)}</div>
+      <div class="cb-label"><span>${esc(cb.label)}</span>${btn}</div>
       <div class="cb-bar">
         ${under ? extArrow("under", cb.under) : ""}
         <span class="cb-ramp" style="background:linear-gradient(to right,${stops})"></span>
@@ -525,11 +550,33 @@ function legendHTML(lg) {
 }
 
 // #region key-html
-/** Colorbar or legend, plus the source block: the product's description (bands, units) and credits. */
-export function keyHTML(p, catalog, { tag = "", source = true } = {}) {
+/**
+ * A product's credits as HTML. A source read from several collections names the versions drawn
+ * at "{version}" (`versions`, from slot.versions()): "V1", "provisional" in bold (data not yet
+ * final), "V1 + provisional" when the view mixes them; all of them, with a slash, until known.
+ */
+function creditsHTML(p, catalog, versions) {
+  const credits = [p.source, ...catalog.attributions(p)].filter(Boolean).join(". ");
+  if (!credits.includes("{version}")) return esc(credits);
+  const all = Object.values(p.time?.availability?.versions ?? {});
+  const shown = versions?.length ? versions : all;
+  const label = (v) => (/provisional|beta/i.test(v) ? `<strong>${esc(v)}</strong>` : esc(v));
+  const html = shown.map(label).join(versions?.length ? " + " : " / ");
+  return credits
+    .split("{version}")
+    .map(esc)
+    .join(`<span class="source-version" title="Collection of the acquisitions shown">${html}</span>`);
+}
+
+/**
+ * Colorbar or legend, plus the source block: the product's description (bands, units) and credits.
+ * `colors`: the selection's colors (colors.js style), drawn in the colorbar; `edit`: the map's id,
+ * for a "Colors" button that opens the color editor (colorbars only).
+ */
+export function keyHTML(p, catalog, { tag = "", source = true, versions = null, colors = null, edit = null } = {}) {
   const parts = [];
   const cb = catalog.colorbar(p);
-  if (cb) parts.push(colorbarHTML(cb));
+  if (cb) parts.push(colorbarHTML(colors ? styledColorbar(p, colors) : cb, recolorable(p) ? edit : null));
   if (p.legend) parts.push(legendHTML(p.legend));
   if (p.key_note) parts.push(`<div class="key-note">${esc(p.key_note)}</div>`);
   // Where the scene footprints are known (STAC / CMR searches), the map tells apart three kinds of
@@ -539,8 +586,8 @@ export function keyHTML(p, catalog, { tag = "", source = true } = {}) {
       <span><i class="ek-swatch ek-scene"></i>No data in scene (clouds, water, fill)</span>
       <span><i class="ek-swatch ek-none"></i>No scene</span>
       <span><i class="ek-swatch ek-failed"></i>Failed to load</span></div>`);
-  const credits = [p.source, ...catalog.attributions(p)].filter(Boolean).join(". ");
-  const lines = [p.subtitle && `<div class="source-detail">${esc(p.subtitle)}</div>`, credits && `<div>Source: ${esc(credits)}</div>`];
+  const credits = creditsHTML(p, catalog, versions);
+  const lines = [p.subtitle && `<div class="source-detail">${esc(p.subtitle)}</div>`, credits && `<div>Source: ${credits}</div>`];
   if (source && (p.subtitle || credits)) parts.push(`<div class="source">${lines.filter(Boolean).join("")}</div>`);
   return parts.length ? `${tag}<div class="key-body">${parts.join("")}</div>` : "";
 }

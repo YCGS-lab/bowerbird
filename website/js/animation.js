@@ -8,6 +8,7 @@
 // data, every N hours.
 
 import { Deck, MapView } from "../vendor/deck-gl.js";
+import { openColorEditor } from "./colors-ui.js";
 import { openCredentials } from "./env.js";
 import {
   CONTROLLER,
@@ -30,6 +31,7 @@ import { Picker } from "./picker.js";
 import { Slot, slippyZoom } from "./slot.js";
 import { TILE_CACHE_MAX, prefetchEstimate, prefetchTiles } from "./tiles.js";
 import { dayOf, keyLabel, keyStart } from "./time.js";
+import { bindTzToggle, showTzToggle, TZ_TOGGLE } from "./tz.js";
 
 const MAX_FRAMES = 120;
 const CONCURRENCY = 6;
@@ -78,6 +80,7 @@ export class Animation {
       slider: $("#anim-slider"),
       ticks: $(".anim-ticks"),
       date: $("#anim-date"),
+      tz: $(".anim-tz"),
       play: $("#anim-play"),
       prev: $("#anim-prev"),
       next: $("#anim-next"),
@@ -95,7 +98,14 @@ export class Animation {
     this.el.prev.addEventListener("click", () => this.stepFrame(-1));
     this.el.next.addEventListener("click", () => this.stepFrame(1));
     this.el.speed.addEventListener("change", () => this.playing && this.play());
+    this.el.tz.innerHTML = TZ_TOGGLE;
+    bindTzToggle(this.el.tz);
     root.querySelector("#anim-reset").addEventListener("click", () => this.reset());
+    // the colorbar's "Colors" button (mapview.js keyHTML): the color editor
+    root.querySelector(".anim-legend").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cb-edit]");
+      if (b && this.slot.product) openColorEditor(b, this.slot.product, this.slot.sel.c, { onChange: (style) => this.slot.setColors(style) });
+    });
     root.querySelector("#anim-zoom-in").addEventListener("click", () => this.zoomBy(1));
     root.querySelector("#anim-zoom-out").addEventListener("click", () => this.zoomBy(-1));
 
@@ -131,14 +141,15 @@ export class Animation {
   }
 
   get state() {
-    return { id: this.slot.sel.id, from: this.from, to: this.to };
+    return { id: this.slot.sel.id, from: this.from, to: this.to, c: this.slot.sel.c };
   }
 
-  restore(id, from, to) {
+  restore(id, from, to, colors = null) {
     this.from = from || null;
     this.to = to || null;
     this.userRange = !!(from && to);
     this.select(id, true);
+    if (colors) this.slot.setColors(colors);
   }
 
   setActive(on) {
@@ -175,6 +186,8 @@ export class Animation {
     if (!sel?.id || !this.catalog.get(sel.id)) return;
     if (sel.id !== this.slot.sel.id) this.select(sel.id);
     else if (!this.userRange) this.from = this.to = null;
+    // the viewer's colors come along (and back, in handoff)
+    if (sel.c !== undefined && JSON.stringify(sel.c) !== JSON.stringify(this.slot.sel.c)) this.slot.setColors(sel.c);
     if (!this.userRange) this.focus = sel.t ?? null;
     if (sel.f && Object.keys(sel.f).length) this.slot.setTime({ f: sel.f });
     else this.slotChanged();
@@ -288,7 +301,8 @@ export class Animation {
     const keep = (k) => (k != null && frames.includes(k) ? k : null);
     this.shown = keep(this.shown);
     this.lastDrawn = keep(this.lastDrawn); // the frame drawn before the current one
-    this.drawing = keep(this.drawing); // and the current one    this.renderControls();
+    this.drawing = keep(this.drawing); // and the current one
+    this.renderControls();
     this.update();
   }
   // #endregion anim-frames
@@ -472,7 +486,10 @@ export class Animation {
     // A toggle button: its name stays "Play"; aria-pressed says whether it is playing.
     el.play.setAttribute("aria-pressed", String(this.playing));
     const t = this.frames[this.index];
-    el.date.textContent = t ? (steps?.label(t) ?? keyLabel(t, step)) : "—";
+    const tz = this.slot.tz;
+    el.tz.hidden = !this.slot.subDaily;
+    showTzToggle(el.tz, tz);
+    el.date.textContent = t ? (steps?.label(t, tz) ?? keyLabel(t, step, { tz })) : "—";
     el.slider.setAttribute("aria-valuetext", t ? `${el.date.textContent} (frame ${this.index + 1} of ${n})` : "No frames");
     el.count.textContent = !p?.time
       ? "This image has no time dimension"
@@ -490,13 +507,13 @@ export class Animation {
     el.size.textContent = size.text;
     el.size.classList.toggle("warn", size.warn);
     const stale = this.loaded && this.loaded !== this.loadKey();
-    el.load.textContent = this.loaded && !stale ? "Reload imagery" : "Load imagery";
+    el.load.querySelector(".anim-load-label").textContent = this.loaded && !stale ? "Reload imagery" : "Load imagery";
     el.load.classList.toggle("primary", !this.loaded || stale);
-    const tickKey = this.frames.join();
+    const tickKey = `${this.frames.join()}|${tz}`;
     if (el.ticks.dataset.key !== tickKey) {
       el.ticks.dataset.key = tickKey;
       el.ticks.innerHTML = this.frames
-        .map((k, i) => `<span style="left:${n > 1 ? (100 * i) / (n - 1) : 50}%" title="${esc(steps?.label(k) ?? k)}"></span>`)
+        .map((k, i) => `<span style="left:${n > 1 ? (100 * i) / (n - 1) : 50}%" title="${esc(steps?.label(k, tz) ?? k)}"></span>`)
         .join("");
     }
   }
@@ -520,7 +537,7 @@ export class Animation {
     const layers = [backgroundLayer("anim-bg", c)];
     const t = this.frames[this.index];
     if (p && !status) {
-      const extra = (k) => ({ time: this.slot.ctx(k, null) });
+      const extra = (k) => ({ time: this.slot.ctx(k, null), colors: this.slot.sel.c });
       // The last fully drawn frame (or, before any has finished, the one drawn last) stays
       // underneath until the current one has loaded, so frames never flash to the background.
       // One id prefix for both: a layer's id is the prefix, product and frame key, so the layer
@@ -535,7 +552,7 @@ export class Animation {
         layers.push(...cur.map((l) => (l.clone ? l.clone({ onViewportLoad: () => this.frameLoaded(t) }) : l)));
       } else if (!p.time) layers.push(...productLayers("anim-cur", c, p, this.loading));
     }
-    layers.push(...placeLayers("anim", this.place.current));
+    layers.push(...placeLayers("anim", this.place));
     this.deck.setProps({ viewState: toDeckViewState(this.viewState, c), layers });
     this.chrome.update(this.viewState, w, h);
     showNotices(
@@ -544,11 +561,13 @@ export class Animation {
       (name) => openCredentials(name),
     );
     const label = t ? this.slot.stepLabel(t) : "";
-    const key = JSON.stringify([p?.id, label]);
+    const versions = t ? this.slot.versions(t, null) : null;
+    const colors = this.slot.sel.c;
+    const key = JSON.stringify([p?.id, label, versions, colors]);
     if (key !== this.titleKey) {
       this.titleKey = key;
       this.root.querySelector(".anim-title").innerHTML = p ? `<div class="title-block">${titleHTML(p, { time: label, t, native: t ? this.slot.nativeLabel(t) : null })}</div>` : "";
-      this.root.querySelector(".anim-legend").innerHTML = p ? `<div class="key-block">${keyHTML(p, c)}</div>` : "";
+      this.root.querySelector(".anim-legend").innerHTML = p ? `<div class="key-block">${keyHTML(p, c, { versions, colors, edit: "anim" })}</div>` : "";
     }
     labelMap(this.mapEl, p && `Animation of ${[p.title || p.menu_title, label].filter(Boolean).join(", ")}`, this.place.current);
     this.renderControls();

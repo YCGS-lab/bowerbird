@@ -16,6 +16,8 @@ from urllib.parse import urlencode
 
 import yaml
 
+from .. import limits as L
+
 PRODUCTS_FILE = Path(os.environ.get("YCGS_PRODUCTS_FILE", Path(__file__).with_name("products.yaml")))
 R = 20037508.342789244  # Web Mercator half-width (m)
 TILE = 512
@@ -60,6 +62,11 @@ class Product:
     @property
     def time(self) -> dict[str, Any]:
         return self.raw.get("time") or {}
+
+    @property
+    def window(self) -> dict[str, Any] | None:
+        """{max_days}: a time window (start/end interval) may be asked for, up to max_days long."""
+        return self.raw.get("window")
 
     @property
     def tile_size(self) -> int:
@@ -140,7 +147,11 @@ def iso(t: dt.datetime) -> str:
 
 
 def period(p: Product, value: str | None) -> Period | None:
-    """The time step a request asks for (OGC `datetime`), or the product's default."""
+    """The time step a request asks for (OGC `datetime`), or the product's default.
+
+    An interval a/b is accepted when it is exactly one time step, or for products with a `window`
+    (window medians and means), up to `window.max_days` (limits.py: start before end, dates in range).
+    """
     step = p.time.get("step")
     if step is None:
         return None
@@ -149,10 +160,17 @@ def period(p: Product, value: str | None) -> Period | None:
         raise ProductError(400, f"{p.id} needs a datetime")
     try:
         if "/" in value:
-            a, b = value.split("/", 1)
-            return Period(_parse(a), _parse(b))
+            a, b = (_parse(v) for v in value.split("/", 1))
+            if not (a == _floor(a, step) and b == _add_step(a, step)):
+                if not p.window:
+                    raise ProductError(400, f"{p.id} takes one time step ({step}), not an interval")
+                L.check_interval(a, b, p.window["max_days"])
+            return Period(a, b)
         start = _floor(_parse(value), step)
+        L.check_date(start, latest=_add_step(_floor(dt.datetime.now(UTC), step), step))
         return Period(start, _add_step(start, step))
+    except L.LimitError as e:
+        raise ProductError(400, f"{p.id}: {e.detail}") from None
     except ValueError as e:
         raise ProductError(400, f"bad datetime {value!r}: {e}") from None
 

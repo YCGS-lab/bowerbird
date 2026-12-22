@@ -123,10 +123,19 @@ footprints.
 
 ::: code-group
 <<< @/../website/js/mapview.js#place-marker [website/js/mapview.js#place-marker]
+<<< @/../website/js/location.js#place-controls [website/js/location.js#place-controls]
 :::
 
-A searched place ([Place search](./search)) gets a white dot with a
-Yale-blue ring on every map; a starred place (an area) gets none. `placeExtent`
+The header's place controls, next to the search box, say how every map marks
+the selected place: **◉ dot** (the default; a white dot with a Yale-blue ring at
+the place's point, or at its box's center for a starred area), **▢ box** (its
+bounding box, a Yale-blue outline on a white halo; disabled for a place without
+one) or **⊘ nothing**. The choice is kept in the browser (localStorage) and in
+the URL (`pd=box` / `pd=hide`). **⌖ Go to place** fits the Viewer, the Grid and
+the Animation map back to the place (as `0` and ⤢ do for one map); between 761
+and 1199 px wide it shows only ⌖, its accessible name still naming the place.
+The Places API returns a point and a box, never an outline, so there is no
+polygon to draw. `placeExtent`
 turns the place into the extent the maps fit when it is selected and when ⤢ or
 `0` is pressed: its box, at least ~800 m across (an address comes as a point
 or a tiny box), or the catalog's extent when no place is selected.
@@ -179,3 +188,39 @@ one line, the links in a fixed-width column after the time so they stay
 put as the time changes; only a long label (a time window) pushes them
 right. Grid slots keep the compact one-line time and subtitle, without
 links. Text from the catalog is escaped before it goes into `innerHTML`.
+
+## Changing a colorbar's colors <Badge type="warning" text="decision" />
+
+::: code-group
+<<< @/../website/js/colors.js#style [website/js/colors.js#style]
+<<< @/../website/js/colors.js#lut [website/js/colors.js#lut]
+<<< @/../website/js/colors.js#recolor [website/js/colors.js#recolor]
+<<< @/../website/js/colors.js#url [website/js/colors.js#url]
+:::
+
+Every image with a colorbar (a `key` with colors) has a **🎨 Colors** button
+on its colorbar, in the Viewer, each Grid image and the Animation. It opens an
+editor (`colors-ui.js`): the palette (the dataset's own, or one of 13
+matplotlib palettes in `palettes.js`, written by `scripts/website/palettes.py`),
+the minimum and maximum, reverse, and what happens outside the range (the end
+colors, or transparent). The colorbar shows the result, with an arrow at an
+end whose values go beyond it.
+
+::: warning Design decision: recolor the tiles in the browser
+- **No new requests.** The API renders each tile with the dataset's palette
+  over its native range (`key.vmin` to `key.vmax`). The browser maps each
+  pixel back to its palette index (the nearest of the 256 colors, memoized per
+  color: WebP and PNG tiles are within a couple of RGB units of the palette),
+  then through a 256-entry lookup table to the new color. Changing the colors
+  redraws the tiles already loaded, from the index image kept per tile, and
+  never refetches them (`updateTriggers` on the tile layer's sublayers).
+- **Within the native range only.** The range can narrow the native one, not
+  widen it: values beyond it were clamped by the server and cannot be told
+  apart. (An option to send `rescale` and `colormap` to the API would lift
+  this, at the cost of new tiles for every change.)
+- **In the URL.** Only what differs from the defaults: `cm=viridis`,
+  `cr=20,35`, `crev=1`, `cout=hide`, on the image's selection
+  (`a=landsat/lst@2026-08-17;cm=viridis;cr=20,35`). Choosing another
+  image resets them.
+:::
+

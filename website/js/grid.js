@@ -26,6 +26,7 @@ import {
   toDeckViewState,
   viewBounds,
 } from "./mapview.js";
+import { openColorEditor } from "./colors-ui.js";
 import { openCredentials } from "./env.js";
 import { Picker } from "./picker.js";
 import { Slot, slippyZoom } from "./slot.js";
@@ -254,6 +255,11 @@ export class Grid {
     // Rearranging without dragging (WCAG 2.1.1, 2.5.7): swap with the previous / next slot.
     el.querySelectorAll(".move").forEach((b) => b.addEventListener("click", () => this.move(slot, +b.dataset.step)));
     this.initDrag(slot);
+    // the colorbar's "Colors" button (mapview.js keyHTML): the color editor
+    el.querySelector(".slot-key").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cb-edit]");
+      if (b && slot.ts.product) openColorEditor(b, slot.ts.product, slot.ts.sel.c, { onChange: (style) => slot.ts.setColors(style) });
+    });
     this.renderSlot(slot);
     return el;
   }
@@ -277,11 +283,12 @@ export class Grid {
     });
     slot.time.render();
     const timeLabel = slot.ts.timeLabel();
-    const key = JSON.stringify([slot.sel, timeLabel, slot.ts.sel.t]);
+    const colors = slot.ts.sel.c;
+    const key = JSON.stringify([slot.sel, timeLabel, slot.ts.sel.t, colors]);
     if (slot.titleKey !== key) {
       slot.titleKey = key;
       el.querySelector(".slot-title").innerHTML = r ? titleHTML(r, { compact: true, time: timeLabel, t: slot.ts.sel.t, native: slot.ts.nativeLabel() }) : "";
-      el.querySelector(".slot-key").innerHTML = r ? keyHTML(r, this.catalog, { source: false }) : "";
+      el.querySelector(".slot-key").innerHTML = r ? keyHTML(r, this.catalog, { source: false, colors, edit: slot.uid }) : "";
     }
     if (!r) el.querySelectorAll(".axis").forEach((a) => (a.innerHTML = ""));
     if (!r) el.querySelector(".scalebar").hidden = true;
@@ -387,9 +394,9 @@ export class Grid {
       layers.push(backgroundLayer(`${s.uid}-bg`, c));
       if (!status)
         layers.push(
-          ...productLayers(`${s.uid}-image`, c, p, s.loading, undefined, { time: s.ts.ctx() }),
+          ...productLayers(`${s.uid}-image`, c, p, s.loading, undefined, { time: s.ts.ctx(), colors: s.ts.sel.c }),
         );
-      layers.push(...placeLayers(s.uid, this.place.current));
+      layers.push(...placeLayers(s.uid, this.place));
     }
     const deckViewState = toDeckViewState(this.viewState, c);
     const viewState = Object.fromEntries(views.map((v) => [v.id, deckViewState]));

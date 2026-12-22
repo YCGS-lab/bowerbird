@@ -2,9 +2,11 @@
 //
 //   - env.json: the URLs of the services the website calls: `api`, the tile
 //     API every map tile comes from (terraform/tiler), and `places`, the place
-//     search (terraform/places). `?service.<name>=<url>` in the page URL sets
-//     one, for testing (e.g. `?service.api=http://localhost:8100` with
-//     tiler/serve-local.sh).
+//     search (terraform/places). On a local server only (localhost),
+//     `?service.<name>=<url>` in the page URL sets one, for testing (e.g.
+//     `?service.api=http://localhost:8100` with tiler/serve-local.sh).
+//     Deployed sites ignore it: a link could otherwise send the user's
+//     stored Planet key to any host.
 //   - Credentials (API keys) the user enters in the Credentials dialog, kept
 //     in this browser only: localStorage when "remember" is ticked, else
 //     sessionStorage. Datasets that need one (product.requires.credential)
@@ -22,12 +24,18 @@ export async function loadEnv(url = "env.json") {
     // no env.json: defaults
   }
   env.services = { ...(cfg.services ?? {}) };
-  for (const [k, v] of new URLSearchParams(location.search))
-    if (k.startsWith("service.") && /^https?:\/\//.test(v)) env.services[k.slice(8)] = v;
+  if (isLocalHost(location.hostname))
+    for (const [k, v] of new URLSearchParams(location.search))
+      if (k.startsWith("service.") && /^https?:\/\//.test(v)) env.services[k.slice(8)] = v;
   for (const [k, v] of Object.entries(env.services)) if (typeof v === "string") env.services[k] = v.replace(/\/$/, "");
   return env;
 }
 // #endregion load-env
+
+/** Whether the page is served from this machine (where `?service.*` overrides apply). */
+export function isLocalHost(host) {
+  return ["localhost", "127.0.0.1", "[::1]", "::1"].includes(host) || host.endsWith(".localhost");
+}
 
 /** Credentials the website can use, by name (as in product.requires.credential). */
 export const CREDENTIALS = {
@@ -86,7 +94,13 @@ export function onCredentialsChange(fn) {
  */
 export function requirement(product) {
   if (!env.services.api)
-    return { ok: false, kind: "cloud", message: "No tile API: env.json has no services.api (or add ?service.api=<url> to the page URL)." };
+    return {
+      ok: false,
+      kind: "cloud",
+      message: isLocalHost(location.hostname)
+        ? "No tile API: env.json has no services.api (or add ?service.api=<url> to the page URL)."
+        : "No tile API: env.json has no services.api.",
+    };
   const r = product?.requires;
   if (r?.credential && !credential(r.credential)) {
     const c = CREDENTIALS[r.credential];

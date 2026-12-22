@@ -7,7 +7,8 @@ gray hillshade. All three use the shared elevation scale in
 
 The two lidar-based models are read live from ArcGIS ImageServers, as raw
 float32 elevations; the browser colors and shades them. ASTER is a local
-COG with its hillshade stored as a second band.
+COG with its hillshade stored as a second band (figures); the website
+reads it through the tile API.
 
 ## CT lidar
 
@@ -45,7 +46,20 @@ pattern as the CT lidar, already in meters. `native_m=1.0` is assumed for
 ## ASTER GDEM
 
 **ASTGTM v003, 1″ (~30 m), 2000–2013.** Scripts: `download.py`,
-`visualize.py`, `create-cog.py`.
+`visualize.py`, `create-cog.py` (figures and the pre-built Greater New
+Haven COG, `aster-dem-prebuilt`), `website-layers.py` (the website).
+
+The website shows the tile API's `aster-elevation` and `aster-hillshade`
+collections, global, rendered by the tiler's `aster-gdem` preset next to
+the data in us-west-2. Elevation is titiler's `terrain` colormap over
+−500 to 1500 m, so sea level falls where the ramp turns from blue to green
+(a quarter of the way up) and mountains reach the browns and whites
+and the colorbar is the one the API draws (the website can restyle it).
+The hillshade is titiler's `hillshade` algorithm. Its slopes are per
+pixel, not per meter, so the render's `zooms` set `z_exaggeration` for
+each tile zoom: 2 ÷ (meters per pixel of a 512-pixel tile), twice the
+true relief. Tiles are read with a 3-pixel buffer, so tile edges have no
+seams.
 
 `download.py` finds the 1° tiles covering the views through NASA's search
 (two, since the area straddles 73° W) and downloads only the `_dem.tif`

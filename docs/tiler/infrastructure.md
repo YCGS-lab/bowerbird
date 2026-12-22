@@ -97,9 +97,9 @@ whole repository, so the relative `app_dir` resolves. Releasing means
 tagging this repository and bumping `ref` there.
 :::
 
-Most variables are sizing and limits: `lambda_memory` per deployment (3008
+Most variables are sizing and limits: `lambda_memory` per deployment (5120
 MB for NASA, which mosaics HDF5 granules; 2048 MB for the others),
-`reserved_concurrency` caps (60, 60 and 30 by default, at most ~$17/h;
+`reserved_concurrency` caps (60, 60 and 30 by default, at most ~$23/h;
 [cost guard](./guard#reserved-concurrency)), `snap_start` per deployment
 and `keep_versions` ([below](#version-pruning)), API Gateway throttling
 (100 requests/s steady, 200 burst, per region), CORS origins, the

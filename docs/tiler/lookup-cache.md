@@ -236,6 +236,14 @@ times a day (SMAP) has thousands of entries a year. DynamoDB writes cost
 request larger than one (zooms below 8, or one crossing a tile edge) the
 smallest tile containing it.
 
+A search over several collections (NISAR's V1 and provisional,
+`collection_concept_id: A,B`) is one lookup: its query holds the list, CMR
+gets a repeated key, and the cached list already has one granule per
+acquisition ([Radar (NISAR)](/pipeline/datasets/radar#two-collections-v1-and-provisional)).
+Window renders (median, average), which need every granule in the window
+rather than the first that cover the tile, are cached too, under the same
+query with `"full": true`.
+
 `lookups.cached(kind, query, ttl)` returns the stored result of a lookup,
 or computes and stores it. Each kind registers its function, so the prune
 job can recompute any entry from its stored query:

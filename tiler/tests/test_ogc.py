@@ -29,7 +29,7 @@ def test_collections_list_every_product(client):
     r = client.get("/collections")
     assert r.status_code == 200
     ids = {c["id"] for c in r.json()["collections"]}
-    assert len(ids) == 30
+    assert len(ids) == 32
     assert {"landsat-truecolor", "naip-cir", "3dep-hillshade", "era5-t2m", "viirs-nightlights"} <= ids
     c = client.get("/collections/smap-rootzone").json()
     assert c["deployment"] == "nasa" and c["providers"] == ["tiler", "gibs"] and c["tileSize"] == 512
@@ -66,6 +66,18 @@ def test_proxy_returns_the_upstream_bytes(client, monkeypatch):
     assert r.status_code == 200 and r.content == PNG
     assert r.headers["x-ycgs-provider"] == "esri" and "s-maxage" in r.headers["cache-control"]
     assert seen and "Ortho_2023" in seen[0]
+
+
+@pytest.mark.parametrize("ctype,body", [
+    ("text/plain;charset=utf-8", b'{"error":{"code":400,"message":"Unable to complete operation."}}'),  # Esri
+    ("application/vnd.ogc.se_xml", b"<ServiceExceptionReport/>"),  # GIBS WMS
+])
+def test_proxy_never_caches_an_error_sent_as_200(client, monkeypatch, ctype, body):
+    monkeypatch.setattr(R, "_client", httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda req: httpx.Response(200, content=body, headers={"content-type": ctype}))))
+    r = client.get("/xyz/ct-ortho-truecolor/16/19490/24506.png?upstream=proxy")
+    assert r.status_code == 502 and r.headers["cache-control"] == "no-store"
+    assert "not an image" in r.json()["detail"]
 
 
 def test_pc_tile_without_scenes_is_empty(client, monkeypatch):

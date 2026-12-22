@@ -82,5 +82,5 @@ npm run build      # check snippets, then build to docs/.vitepress/dist/
 ```
 
 The published copy, rebuilt from `main` by GitHub Actions, is at
-<https://ycgs-lab.github.io/multi-resolution-new-haven/> (see
+<https://ycgs-lab.github.io/bowerbird/> (see
 [Docs site](/build/docs-site)).

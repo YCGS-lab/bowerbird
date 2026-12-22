@@ -135,15 +135,49 @@ includes `Origin` (one cached copy of a tile for everyone). What stays:
 - **CloudFront only.** The `X-Origin-Verify` secret is not a CORS check:
   it keeps callers from reaching API Gateway directly, around CloudFront's
   cache and the cost guard.
-- **Cost bounds.** Reserved concurrency per regional tiler, API Gateway
-  throttling and the cost guard (budget alarm, kill switch) cap what
-  anonymous use can cost; CloudFront serves repeated tiles without the
-  Lambdas.
+- **Cost bounds.** Request limits (below) keep each request to about what
+  the website asks for; reserved concurrency per regional tiler, API
+  Gateway throttling and the cost guard (budget alarm, kill switch) cap
+  what anonymous use can cost; CloudFront serves repeated tiles without
+  the Lambdas.
 - **The place search** stays restricted to the website's origin (it is
   billed per request by Amazon Location).
 
 `tiler_cors_origins = null` restores the old behavior (the website's
 origin and `extra_cors_origins` only).
+
+### Request limits <Badge type="warning" text="decision" />
+
+A public API takes requests no website would send, some of them far more
+costly than a tile: a median over years of scenes, a tile at a low zoom
+that covers hundreds of granules, a whole-world map, or nonsense indices
+CloudFront can never answer from cache. Each request is kept to about what
+the website itself asks for, on the OGC API (`/xyz`, `/collections`) and
+on the tiler's own endpoints (`/datasets`, `/cmr`, `/xarray`, `/cog`),
+which stay public. Answers are `400` (with `no-store`), or `404` (cached a
+day, as an empty tile) for a rendered product's tile outside its zooms.
+
+| Limit | Default | Why |
+|---|---|---|
+| Tile zoom | 0-24; x, y within the zoom's grid | Huge zooms cost CPU (2^z) and never repeat |
+| Zooms of a rendered product | one below its min zoom to two above its max | Each zoom down reads four times the granules; above the max there is no new information (the website over-zooms in the browser) |
+| Image size | 2048 px a side (tile size x scale, maps, bbox, preview) | Larger images exceed Lambda's 6 MB response anyway |
+| Map resolution (rendered products) | no coarser than its tiles a zoom below min zoom | A render's cost follows the area read, not the pixels returned |
+| `datetime` interval | start before end; at most 366 days, or the product's window (Landsat 366, NISAR 90) | Window medians and means read every scene in the interval |
+| Intervals on other products | only exactly one time step | Anything else means nothing to them and defeats the cache |
+| Dates | 1900-01-01 to a step (raw endpoints: a year) after now | Nothing exists outside; junk dates are uncacheable misses |
+| `items_limit` | 100 granules (titiler-cmr's default) | Each granule is a read per tile |
+| `exitwhenfull=false`, `skipcovered=false` | only with a `datetime` | Without one, CMR's whole archive over the tile is read |
+
+The defaults are in `tiler/src/ycgs_titiler/limits.py` and can be changed
+per stack without code changes: `tiler_limits` in `terraform/complete`
+(e.g. `{ max_window_days = "180", max_pixels = "1024" }`) becomes
+`YCGS_LIMIT_<NAME>` in every Lambda. Per product, the window is
+`window.max_days` in `products.yaml` (and `max_window_days` of the preset
+in `datasets.yaml`; `scripts/website/build_catalog.py` checks the
+website's windows match), and the zooms are the product's `min_zoom` and
+`max_zoom`. A test (`tiler/tests/test_limits.py`) checks that whatever the
+dispatcher hands the tiler passes the tiler's own limits.
 
 ### Adding authentication later <Badge type="info" text="not implemented" />
 
@@ -203,11 +237,26 @@ noaa deployment proxies Planetary Computer for Landsat.
 ```bash
 # in the stack's directory (ycgs-aws-infra), with AWS credentials
 just pmtiles sites --dry-run   # the plan: archives, tiles, estimated cost
-just pmtiles sites             # one Batch job per product
+just pmtiles sites             # one Batch job per product, under a new build prefix
 just pmtiles wait
-just pmtiles index             # index.json in each bucket
+just pmtiles index             # each bucket's index.json -> this build (the API switches within 60 s)
+just pmtiles prune             # delete earlier builds (refuses until index.json names this build)
+just purge <product>           # for each rebuilt product: CloudFront keeps tiles a year
 just pmtiles sample            # (benchmarks) every product's New Haven session sample
 ```
+
+::: warning Archive keys are never reused
+Every `sites`, `sample` or `build` run uploads under a new build prefix
+(`s3://<bucket>/b20261222T1500/<product>/<place>-<time>.webp.pmtiles`;
+`--build <id>` adds to an existing build), and `index` moves the bucket's
+root `index.json` to that build in one write. Never overwrite an archive in
+place: warm router and tiler Lambdas cache each archive's header and
+directories by key, and would read a rebuilt file's bytes at the old
+offsets, serving wrong tiles that CloudFront then keeps for a year. (The
+cache is also keyed on the archive's size, from the index, as a second
+guard.) The first archives (2026-12-02, at the bucket root) were deleted
+for the v0.9.0 round and rebuilt as the first build.
+:::
 
 Which tiles are pre-generated is a data decision, in
 `scripts/pmtiles/sites.yaml`: Bowerbird's bookmarked places (New Haven
@@ -252,4 +301,6 @@ covers the routes, environment and router (run `single_api`).
 
 The dev deployment (ycgs-aws-infra
 `stacks/newhaven-satellite-viewer-dev-20261202`) against Prod (0.8.2):
-[Benchmarks: 2026-12-02](/benchmarks/2026-12-02).
+[Benchmarks: 2026-12-02](/benchmarks/2026-12-02) (New Haven, mostly
+PMTiles) and [Benchmarks: 2026-12-16](/benchmarks/2026-12-16) (random places
+outside the PMTiles areas).

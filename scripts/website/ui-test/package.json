@@ -1,0 +1,9 @@
+{
+  "name": "bowerbird-ui-test",
+  "private": true,
+  "description": "Interactive UI test of the website in headless Chromium (see docs/build/ui-test.md)",
+  "type": "module",
+  "dependencies": {
+    "playwright": "1.64.0"
+  }
+}

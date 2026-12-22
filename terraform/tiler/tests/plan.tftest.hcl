@@ -218,7 +218,7 @@ run "plan" {
   # region guard-assert
   assert {
     condition     = module.nasa.reserved_concurrency == 60 && module.noaa.reserved_concurrency == 60 && module.ecmwf.reserved_concurrency == 30
-    error_message = "Default reserved concurrency should cap the tiler at ~$17/h"
+    error_message = "Default reserved concurrency should cap the tiler at ~$23/h"
   }
 
   assert {
@@ -384,4 +384,27 @@ run "router_needs_ogc" {
     router = true
   }
   expect_failures = [terraform_data.single_api_checks]
+}
+
+run "limits_reach_the_lambdas" {
+  command = plan
+  variables {
+    limits = { max_window_days = "180", max_pixels = "1024" }
+  }
+  assert {
+    condition = (
+      local.common_env.YCGS_LIMIT_MAX_WINDOW_DAYS == "180"
+      && local.common_env.YCGS_LIMIT_MAX_PIXELS == "1024"
+      && !contains(keys(local.common_env), "YCGS_LIMIT_MAX_ZOOM")
+    )
+    error_message = "limits become YCGS_LIMIT_<NAME> in every deployment's environment (unset ones keep limits.py's defaults)"
+  }
+}
+
+run "limits_unknown_key" {
+  command = plan
+  variables {
+    limits = { max_tiles = "5" }
+  }
+  expect_failures = [var.limits]
 }

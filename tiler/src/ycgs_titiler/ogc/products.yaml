@@ -12,6 +12,9 @@
 #   time        step (year | month | day | hour | time | null), the
 #               representative time (data over New Haven), and how the tiler
 #               preset takes it (interval | instant)
+#   window      {max_days}: a start/end `datetime` interval may be asked for
+#               (window medians and means), up to max_days (limits.py);
+#               without it, only single time steps
 #   render      how Bowerbird colored raw values in the browser before the
 #               single API (reference; server-side styles follow it where the
 #               provider allows, differences in docs/tiler/single-api.md)
@@ -31,10 +34,11 @@ gibs_wms: https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi
 x-landsat: &landsat
   dataset: landsat
   deployment: noaa
-  min_zoom: 7
+  min_zoom: 8  # Planetary Computer's mosaic tiles start at zoom 8 (400 below)
   max_zoom: 11
   bounds: null
   time: {step: day, default: "2024-08-27"}
+  window: {max_days: 366}  # start/end intervals (window medians and means) up to this long; the website's too
   pc_base: &landsat_pc
     collection: landsat-c2-l2
     query: [{op: in, args: [{property: platform}, [landsat-8, landsat-9]]}]
@@ -57,6 +61,15 @@ x-3dep: &dep
   bounds: [-125.0, 24.4, -66.9, 49.5]
   time: {step: null, default: null}
 
+x-aster: &aster
+  dataset: aster
+  deployment: nasa
+  min_zoom: 8
+  max_zoom: 11  # ~30 m pixels at 41 N, as the website's catalog
+  bounds: [-180.0, -83.0, 180.0, 83.0]
+  time: {step: null, default: null}
+  native: {type: tiler, preset: aster-gdem, render: raw}
+
 x-ct: &ct
   deployment: noaa
   bounds: [-73.73, 40.95, -71.78, 42.06]
@@ -68,6 +81,7 @@ x-nisar: &nisar
   max_zoom: 13
   bounds: null
   time: {step: day, default: "2026-07-17", tiler: interval}
+  window: {max_days: 90}  # as datasets.yaml nisar-gcov max_window_days
 
 products:
   # ---------------------------------------------------------------- basemaps
@@ -222,6 +236,23 @@ products:
       esri:
         url: https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer
         rendering_rule: {rasterFunction: Hillshade, rasterFunctionArguments: {Azimuth: 315, Altitude: 45, ZFactor: 1}}
+
+  # ---------------------------------------------------------------- ASTER GDEM
+  # Global 30 m DEM (1 x 1 deg COGs at LP DAAC), rendered by our tiler next to
+  # the data. Before the single API: pre-built COGs of Greater New Haven only.
+  aster-elevation:
+    render: {type: colormap, expr: "b[0]", colormap: terrain, vmin: -100, vmax: 300}  # reference (back-end 1 had pre-built tiles)
+    <<: *aster
+    title: ASTER GDEM v3 elevation
+    providers:
+      tiler: {preset: aster-gdem, render: elevation}
+
+  aster-hillshade:
+    render: {type: colormap, expr: "b[0]", hillshade: true, colormap: gray, vmin: 0, vmax: 1}  # reference (back-end 1 had pre-built tiles)
+    <<: *aster
+    title: ASTER GDEM v3 hillshade
+    providers:
+      tiler: {preset: aster-gdem, render: hillshade}
 
   # ---------------------------------------------------------------- CT ortho
   ct-ortho-truecolor:

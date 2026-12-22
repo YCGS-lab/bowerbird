@@ -17,12 +17,12 @@ variable "image_platform" {
 variable "lambda_memory" {
   type        = map(number)
   description = "Lambda memory (MB) per deployment; CPU scales with memory"
-  default     = { nasa = 3008, noaa = 2048, ecmwf = 2048 }
+  default     = { nasa = 5120, noaa = 2048, ecmwf = 2048 } # nasa: NISAR mosaics peak at ~4.3 GB
 }
 
 variable "reserved_concurrency" {
   type        = map(number)
-  description = "Cap on concurrent executions per deployment (cost guard); a deployment left out is unreserved. Each instance costs memory x $0.0000133 per GB-s, so the default caps the tiler at ~$17/h with every instance busy (nasa ~$8.5, noaa ~$5.8, ecmwf ~$2.9)"
+  description = "Cap on concurrent executions per deployment (cost guard); a deployment left out is unreserved. Each instance costs memory x $0.0000133 per GB-s, so the default caps the tiler at ~$23/h with every instance busy (nasa ~$14.4, noaa ~$5.8, ecmwf ~$2.9)"
   default     = { nasa = 60, noaa = 60, ecmwf = 30 }
 }
 
@@ -205,6 +205,18 @@ variable "packaging" {
   }
 }
 # endregion packaging
+
+# region limits
+variable "limits" {
+  type        = map(string)
+  description = "Request limits of the public API, overriding the defaults in tiler/src/ycgs_titiler/limits.py: max_zoom, zoom_below, zoom_above, max_pixels, max_window_days, max_items, earliest (each becomes YCGS_LIMIT_<NAME>)"
+  default     = {}
+  validation {
+    condition     = alltrue([for k in keys(var.limits) : contains(["max_zoom", "zoom_below", "zoom_above", "max_pixels", "max_window_days", "max_items", "earliest"], k)])
+    error_message = "limits keys: max_zoom, zoom_below, zoom_above, max_pixels, max_window_days, max_items, earliest."
+  }
+}
+# endregion limits
 
 # region single-api
 variable "ogc" {

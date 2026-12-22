@@ -11,12 +11,13 @@ import html
 from functools import cache
 from typing import Any
 
+from .. import limits as L
 from . import products as P
 
 SCALAR_VERSION = "1.86.1"  # @scalar/api-reference, pinned
 
 DESCRIPTION = """\
-Map tiles for every map of [Bowerbird](https://ycgs-lab.github.io/multi-resolution-new-haven/), the Yale Center
+Map tiles for every map of [Bowerbird](https://ycgs-lab.github.io/bowerbird/), the Yale Center
 for Geospatial Solutions' satellite and aerial imagery viewer, from one URL scheme:
 
 ```
@@ -116,7 +117,7 @@ def spec() -> dict[str, Any]:
         },
         "servers": [{"url": "/", "description": "This deployment"}],
         "externalDocs": {"description": "Developer documentation",
-                         "url": "https://ycgs-lab.github.io/multi-resolution-new-haven/tiler/single-api"},
+                         "url": "https://ycgs-lab.github.io/bowerbird/tiler/single-api"},
         "tags": [
             {"name": "Tiles", "description": "Map tiles: XYZ (as web maps use them) and OGC API - Tiles."},
             {"name": "Collections", "description": "The maps: what each shows, its zooms, time steps and "
@@ -191,9 +192,9 @@ def spec() -> dict[str, Any]:
                                _param("bbox-crs", "query", {"type": "string", "default":
                                       "http://www.opengis.net/def/crs/OGC/1.3/CRS84"},
                                       "CRS84 (longitude, latitude) or EPSG:3857"),
-                               _param("width", "query", {"type": "integer", "minimum": 1, "maximum": 4096,
+                               _param("width", "query", {"type": "integer", "minimum": 1, "maximum": L.limits().max_pixels,
                                                          "default": 1024}, "Pixels"),
-                               _param("height", "query", {"type": "integer", "minimum": 1, "maximum": 4096,
+                               _param("height", "query", {"type": "integer", "minimum": 1, "maximum": L.limits().max_pixels,
                                                           "default": 1024}, "Pixels"),
                                _param("f", "query", {"type": "string", "enum": ["png", "webp", "jpg"]}, "Format"),
                                *time_params],

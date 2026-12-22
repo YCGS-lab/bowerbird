@@ -4,15 +4,18 @@
 // (credentials, cloud, coverage, zoom). Used by every map: viewer A and B,
 // grid slots, the animation.
 //
-// Selection: {id, t, t2, o: {option: value}, f: {filter: value}, auto}
+// Selection: {id, t, t2, o: {option: value}, f: {filter: value}, auto, c}
 //   t:    timestep key, or null with auto = true: the latest with data in view
 //   t2:   end of a window (key), or null
+//   c:    colors (colors.js style: palette, range...), or null for the product's own
 // A new selection follows the latest timestep with data in view.
-// URL form (encodeSel / decodeSel): "<id>@<t>..<t2>;px=median;cc=30"; no time
-// (or "@latest", from older links): the latest.
+// URL form (encodeSel / decodeSel): "<id>@<t>..<t2>;px=median;cc=30;cm=viridis;cr=20,35"; no
+// time (or "@latest", from older links): the latest.
 
+import { decodeStyle, encodeStyle, normalizeStyle, STYLE_KEYS } from "./colors.js";
 import { requirement } from "./env.js";
 import { applyFilters, availability, dayRange, daysBetween, dayOf, footprints, interval, keyLabel } from "./time.js";
+import { zoneFor } from "./tz.js";
 
 const C = 2 * Math.PI * 6378137;
 /** Slippy-map zoom (256 px tiles) of a world zoom (2^zoom px per Web Mercator meter). */
@@ -30,7 +33,7 @@ export function coverageMiss(p, bbox) {
 // #region selection
 export function newSel(catalog, id) {
   const p = catalog.get(id);
-  return { id: p ? id : null, t: null, t2: null, o: defaultOptions(p), f: defaultFilters(p), auto: true };
+  return { id: p ? id : null, t: null, t2: null, o: defaultOptions(p), f: defaultFilters(p), auto: true, c: null };
 }
 
 export function defaultOptions(p) {
@@ -52,6 +55,7 @@ export function encodeSel(catalog, s) {
   const f = defaultFilters(p);
   for (const [k, v] of Object.entries(s.o ?? {})) if (v !== o[k]) extra.push(`${k}=${v}`);
   for (const [k, v] of Object.entries(s.f ?? {})) if (v !== f[k]) extra.push(`${k}=${v}`);
+  extra.push(...encodeStyle(p, s.c));
   return extra.length ? `${out};${extra.join(";")}` : out;
 }
 
@@ -68,11 +72,14 @@ export function decodeSel(catalog, str) {
     const [t, t2] = time.split("..");
     Object.assign(s, { t, t2: p.time.window ? t2 || null : null, o: defaultOptions(p), f: defaultFilters(p), auto: false });
   }
+  const colors = {};
   for (const kv of extra) {
     const [k, v] = kv.split("=");
     if (k in s.o) s.o[k] = v;
     else if (k in s.f) s.f[k] = Number(v);
+    else if (STYLE_KEYS.has(k)) colors[k] = v;
   }
+  s.c = decodeStyle(p, colors);
   return s;
 }
 // #endregion selection
@@ -102,6 +109,17 @@ export class Slot {
     return this.product?.time ?? null;
   }
 
+  /** Whether the timesteps have times of day (hourly, or by acquisition time). */
+  get subDaily() {
+    const step = this.time?.step;
+    return step === "hour" || step === "time";
+  }
+
+  /** The time zone to show times of day in (tz.js; the view's center): null for UTC. */
+  get tz() {
+    return this.subDaily ? zoneFor(this.bbox) : null;
+  }
+
   /**
    * Select a product. Within a dataset (same time spec), the time selection is
    * kept, so switching e.g. true color -> false color keeps the date.
@@ -110,7 +128,8 @@ export class Slot {
     const prev = this.product;
     const p = this.catalog.get(id);
     const same = keepTime && prev && p && prev.dataset === p.dataset && JSON.stringify(prev.time) === JSON.stringify(p.time);
-    this.sel = same ? { ...this.sel, id: p.id } : newSel(this.catalog, id);
+    // (colors are the product's own again: another product has another colorbar)
+    this.sel = same ? { ...this.sel, id: p.id, c: null } : newSel(this.catalog, id);
     if (!same) {
       this.raw = this.steps = null;
       this.stepsError = null;
@@ -121,7 +140,7 @@ export class Slot {
 
   setSel(sel) {
     const prev = this.product;
-    this.sel = { ...sel };
+    this.sel = { c: null, ...sel };
     if (!prev || prev.dataset !== this.product?.dataset) this.raw = this.steps = null;
     this.refresh(0);
     this.onChange?.();
@@ -137,6 +156,12 @@ export class Slot {
     this.sel = s;
     if (patch.f && this.raw) this.steps = applyFilters(this.raw, this.time, this.sel.f);
     this.resolve();
+    this.onChange?.();
+  }
+
+  /** Change the colors (colors.js style; null: the product's own). */
+  setColors(style) {
+    this.sel = { ...this.sel, c: normalizeStyle(this.product, style) };
     this.onChange?.();
   }
 
@@ -217,15 +242,54 @@ export class Slot {
     if (!p.time) return null;
     if (this.stepsError) return { kind: "error", message: `Could not list the available dates: ${this.stepsError}` };
     if (!this.steps) return { kind: "loading", message: "Finding imagery for this area…" };
+    // #region filter-messages
+    // With filters (e.g. max cloud cover), the messages say whether they are why (and how to see more).
+    const filters = this.filterText();
     if (!this.sel.t)
       return {
         kind: "empty",
-        message: this.raw?.size ? "No imagery in view passes the filters." : "Timestep not available: no imagery for this area.",
+        message: this.raw?.size
+          ? `No imagery in view at or below ${filters}. Raise ${this.filterLabels()} to see more dates.`
+          : `Timestep not available: no imagery for this area${filters ? ", at any " + this.filterNouns() : ""}.`,
       };
-    if (!this.sel.t2 && !this.steps.has(this.sel.t) && this.time.availability.type !== "list")
-      return { kind: "missing", message: `Timestep not available here: no imagery for ${keyLabel(this.sel.t, this.time.step)} in view.` };
+    if (!this.sel.t2 && !this.steps.has(this.sel.t) && this.time.availability.type !== "list") {
+      const when = keyLabel(this.sel.t, this.time.step, { tz: this.tz });
+      if (filters && this.raw?.has(this.sel.t))
+        return {
+          kind: "missing",
+          message: `Timestep not available at the current ${this.filterNouns()}: the imagery for ${when} in view is above ${filters}. Raise ${this.filterLabels()} to show it.`,
+        };
+      return { kind: "missing", message: `Timestep not available here: no imagery for ${when} in view${filters ? `, at any ${this.filterNouns()}` : ""}.` };
+    }
     return null;
   }
+
+  /** The product's filters that are set below their maximum ("max" filters): [{f, v}]. */
+  activeFilters() {
+    return (this.time?.filters ?? []).filter((f) => f.type === "max" && this.sel.f[f.id] != null && this.sel.f[f.id] < f.max).map((f) => ({ f, v: this.sel.f[f.id] }));
+  }
+
+  /** "10% cloud cover" (the active filters, joined), or "" when none is. */
+  filterText() {
+    return this.activeFilters()
+      .map(({ f, v }) => `${v}${f.unit} ${filterNoun(f)}`)
+      .join(" and ");
+  }
+
+  /** "cloud cover" */
+  filterNouns() {
+    return this.activeFilters()
+      .map(({ f }) => filterNoun(f))
+      .join(" and ");
+  }
+
+  /** "Max cloud cover" (the controls' labels) */
+  filterLabels() {
+    return this.activeFilters()
+      .map(({ f }) => f.label)
+      .join(" and ");
+  }
+  // #endregion filter-messages
 
   /** The time context the layers need (for the selection, or another timestep), or null. */
   ctx(t = this.sel.t, t2 = t === this.sel.t ? this.sel.t2 : null) {
@@ -266,20 +330,32 @@ export class Slot {
     const { t, t2, o } = this.sel;
     if (!p?.time || !t) return "";
     const step = p.time.step;
-    const lab = (k) => this.steps?.label?.(k) ?? keyLabel(k, step);
     if (!t2) return this.stepLabel(t);
     const px = p.time.window?.options?.find((x) => x.id === "px");
     const how = px ? px.choices.find((c) => c.value === o.px)?.label.toLowerCase() : "";
-    return `${keyLabel(t, step)} to ${keyLabel(t2, step)}${how ? ` (${how} pixel)` : ""}`;
+    return `${keyLabel(t, step, { tz: this.tz })} to ${keyLabel(t2, step, { tz: this.tz })}${how ? ` (${how} pixel)` : ""}`;
   }
 
   /** One timestep's title: its label, and for years / months when the scenes in view were acquired ("2023, flown 5 Jul 2023 (CT)"). */
   stepLabel(t) {
-    const lab = this.steps?.label?.(t) ?? keyLabel(t, this.product.time.step);
+    const lab = this.steps?.label?.(t, this.tz) ?? keyLabel(t, this.product.time.step, { tz: this.tz });
     const acq = this.steps?.get?.(t)?.acquired;
     if (!acq) return lab;
     const parts = acq.regions ? acq.regions.map((r) => `${dayRange(r.first, r.last)} (${r.region})`) : [dayRange(acq.first, acq.last)];
     return `${lab}, flown ${parts.join("; ")}`;
+  }
+
+  /**
+   * For a product read from several collections (availability `versions`, e.g. NISAR V1 and
+   * provisional): the version labels of the acquisitions drawn for `t` (to `t2`), in order of
+   * preference; null when that is not known yet (or the product has one collection).
+   */
+  versions(t = this.sel.t, t2 = t === this.sel.t ? this.sel.t2 : null) {
+    const labels = this.time?.availability?.versions;
+    if (!labels || !t || !this.raw) return null;
+    const keys = t2 ? (this.raw.between?.(t, t2) ?? []) : [t];
+    const seen = new Set(keys.flatMap((k) => (this.raw.get(k)?.items ?? []).map((i) => i.version)).filter(Boolean));
+    return seen.size ? Object.values(labels).filter((v) => seen.has(v)) : null;
   }
 
   /** The resolution of the selected (or `t`'s) year's / month's acquisitions in view ("0.3 m", "0.6 m (MA), 0.3 m (CT)"), or null. */
@@ -294,6 +370,9 @@ export class Slot {
   }
 }
 // #endregion slot
+
+/** What a filter limits: "Max cloud cover" -> "cloud cover". */
+const filterNoun = (f) => f.label.replace(/^max(imum)?\s+/i, "").toLowerCase();
 
 /** A window moved to start at `t`, keeping its length. */
 function shiftWindow(sel, t, step) {

@@ -65,3 +65,17 @@ def test_dispatcher_serves_pmtiles_first(bucket, monkeypatch):
     assert r.status_code == 302 and r.headers["x-ycgs-provider"] == "pc"
     # an explicit provider skips the archives
     assert c.get("/xyz/landsat-truecolor/12/1209/1531.png?provider=pc").status_code == 302
+
+
+def test_archives_are_cached_by_key_and_size(bucket, monkeypatch):
+    """A rebuild gets a new key (a new build prefix), and the cache also tells archives apart by size; archives
+    no longer in the index are dropped when it is reloaded."""
+    src = H.PMTilesSource("s3://b/index.json", store=bucket)
+    asyncio.run(src.tile("landsat-truecolor", 12, 1209, 1531, {}))
+    assert list(src.archives) == [("landsat-truecolor/20240827T0000.webp.pmtiles", None)]
+    index = json.loads(bytes(asyncio.run(bucket.get_async("index.json")).bytes()))
+    index["products"]["landsat-truecolor"][0]["bytes"] = 1234
+    bucket.put("index.json", json.dumps(index).encode())
+    monkeypatch.setattr(H, "INDEX_TTL_S", -1)  # reload on the next request
+    asyncio.run(src.tile("landsat-truecolor", 12, 1209, 1531, {}))
+    assert list(src.archives) == [("landsat-truecolor/20240827T0000.webp.pmtiles", 1234)]

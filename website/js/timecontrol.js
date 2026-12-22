@@ -10,11 +10,18 @@
 //   - filters (e.g. max cloud cover)
 //   - "Advanced": an end date (a window of images, mosaicked) and how the
 //     images in the window are combined (latest / median / average pixel)
+//   - for times of day, UTC or the map's local time (tz.js; a global setting)
 
-import { dayOf, keyLabel } from "./time.js";
+import { dayOf, keyLabel, keyStart } from "./time.js";
+import { bindTzToggle, localDay, localTime, showTzToggle, TZ_TOGGLE } from "./tz.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 const LIST_MAX = 40; // "auto" widget: a drop-down up to this many timesteps
+
+/** The day of a key with a time of day: its local day in a time zone `tz` (null: UTC). */
+const dayIn = (key, tz) => (tz && key?.length > 10 ? localDay(keyStart(key, "time"), tz) : dayOf(key));
+/** "14:00 UTC" / "09:00 EST". */
+const timeIn = (key, tz) => (tz ? localTime(keyStart(key, "time"), tz) : `${key.slice(11, 16)} UTC`);
 
 export class TimeControl {
   /** host: element to render into; compact: smaller (grid slots). */
@@ -72,10 +79,11 @@ export class TimeControl {
           ? `<span class="tc-fixed" title="Pre-built for this timestep only"></span>`
           : `<button type="button" class="icon-btn tc-prev" title="Previous timestep with data in view" aria-label="Previous date with data in view">&#9664;</button>
              ${w === "list" ? `<select class="tc-list" aria-label="${esc(time.label)}"></select>` : `<button type="button" class="tc-date" aria-haspopup="dialog"></button>`}
-             ${sub && w === "calendar" ? `<select class="tc-hour" aria-label="Time of day (UTC)"></select>` : ""}
+             ${sub && w === "calendar" ? `<select class="tc-hour" aria-label="Time of day"></select>` : ""}
              <button type="button" class="icon-btn tc-next" title="Next timestep with data in view" aria-label="Next date with data in view">&#9654;</button>
              <button type="button" class="tc-latest btn subtle" title="Follow the latest timestep with data in view">Latest</button>`
       }
+      ${sub && w !== "fixed" ? TZ_TOGGLE : ""}
       ${filters
         .map(
           (f) => `<label class="tc-filter" title="${esc(f.label)}">
@@ -109,6 +117,7 @@ export class TimeControl {
     $(".tc-date")?.addEventListener("click", (e) => this.openCalendar(e.currentTarget, "start"));
     $(".tc-date2")?.addEventListener("click", (e) => this.openCalendar(e.currentTarget, "end"));
     $(".tc-hour")?.addEventListener("change", (e) => slot.setTime({ t: e.target.value }));
+    if ($(".tz-toggle")) bindTzToggle($(".tz-toggle"));
     this.el.querySelectorAll("[data-filter]").forEach((input) => {
       input.addEventListener("input", () => (input.nextElementSibling.value = fmtFilter(filters.find((f) => f.id === input.dataset.filter), +input.value)));
       input.addEventListener("change", () => slot.setTime({ f: { [input.dataset.filter]: +input.value } }));
@@ -139,15 +148,16 @@ export class TimeControl {
     const time = slot.time;
     const { t, t2, auto, f, o } = slot.sel;
     const steps = slot.steps;
+    const tz = slot.tz;
     const $ = (s) => this.el.querySelector(s);
     const fixed = $(".tc-fixed");
-    if (fixed) fixed.textContent = t ? (steps?.label(t) ?? keyLabel(t, time.step)) : "";
+    if (fixed) fixed.textContent = t ? (steps?.label(t, tz) ?? keyLabel(t, time.step, { tz })) : "";
     const list = $(".tc-list");
     if (list && steps) {
       const keys = steps.keys ?? [];
       const missing = t && !steps.has(t) ? [t] : [];
       const html = [...missing, ...[...keys].reverse()]
-        .map((k) => `<option value="${esc(k)}"${missing.includes(k) ? " disabled" : ""}>${esc(steps.label(k))}${missing.includes(k) ? " (no data in view)" : ""}</option>`)
+        .map((k) => `<option value="${esc(k)}"${missing.includes(k) ? " disabled" : ""}>${esc(steps.label(k, tz))}${missing.includes(k) ? " (no data in view)" : ""}</option>`)
         .join("");
       if (list.dataset.html !== html) {
         list.innerHTML = html;
@@ -158,16 +168,23 @@ export class TimeControl {
     const date = $(".tc-date");
     if (date) {
       const sub = time.step === "hour" || time.step === "time";
-      date.textContent = t ? keyLabel(sub ? dayOf(t) : t, sub ? "day" : time.step) : "No date";
+      date.textContent = t ? keyLabel(sub ? dayIn(t, tz) : t, sub ? "day" : time.step) : "No date";
       date.innerHTML += ' <span class="caret" aria-hidden="true">▾</span>';
       date.disabled = !steps;
     }
     const hour = $(".tc-hour");
     if (hour) {
-      const keys = t && steps ? steps.inDay(dayOf(t)) : [];
-      hour.innerHTML = keys.map((k) => `<option value="${esc(k)}">${k.slice(11, 16)} UTC</option>`).join("") || `<option>--:--</option>`;
+      const keys = t && steps ? steps.inDay(dayIn(t, tz), tz) : [];
+      hour.innerHTML = keys.map((k) => `<option value="${esc(k)}">${esc(timeIn(k, tz))}</option>`).join("") || `<option>--:--</option>`;
+      hour.setAttribute("aria-label", tz ? "Time of day (local)" : "Time of day (UTC)");
       hour.value = t ?? "";
       hour.disabled = keys.length < 2;
+    }
+    const tzToggle = $(".tz-toggle");
+    if (tzToggle) {
+      showTzToggle(tzToggle, tz);
+      // (the catalog's label names UTC, e.g. "Time (UTC)")
+      $(".tc-label").textContent = tz ? time.label.replace(/\bUTC\b/, "local") : time.label;
     }
     const prev = $(".tc-prev");
     if (prev) prev.disabled = !steps || !steps.neighbor(t, -1);
@@ -189,7 +206,7 @@ export class TimeControl {
     const date2 = $(".tc-date2");
     if (date2) {
       date2.hidden = !t2;
-      date2.textContent = t2 ? keyLabel(t2, time.step) : "";
+      date2.textContent = t2 ? keyLabel(t2, time.step, { tz }) : "";
       date2.innerHTML += ' <span class="caret" aria-hidden="true">▾</span>';
     }
     this.el.querySelectorAll("[data-option]").forEach((s) => (s.disabled = !t2));
@@ -214,18 +231,21 @@ export class TimeControl {
     if (!steps) return;
     const sub = time.step === "hour" || time.step === "time";
     const monthly = time.step === "month";
+    const tz = slot.tz; // (days are local days in local time)
     const win = which === "end" || !!slot.sel.t2;
     const cur = which === "end" ? slot.sel.t2 : slot.sel.t;
-    let view = (cur ?? steps.latest() ?? new Date().toISOString()).slice(0, monthly ? 4 : 7); // "YYYY" or "YYYY-MM"
+    const curDay = cur && dayIn(cur, tz);
+    let view = (curDay ?? (steps.latest() && dayIn(steps.latest(), tz)) ?? new Date().toISOString()).slice(0, monthly ? 4 : 7); // "YYYY" or "YYYY-MM"
     const minEnd = which === "end" ? dayOf(slot.sel.t) : null;
     const maxEnd = which === "end" ? addDays(slot.sel.t, time.window.max_days) : null;
     const pick = (k) => {
       closeCalendar();
       if (which === "end") return slot.setTime({ t2: k });
       if (sub) {
-        const keys = steps.inDay(k);
-        const prevTime = slot.sel.t?.slice(11);
-        return slot.setTime({ t: keys.find((x) => x.slice(11) === prevTime) ?? keys.at(-1) });
+        // the same time of day as before, if the day has it
+        const keys = steps.inDay(k, tz);
+        const prevTime = slot.sel.t && timeIn(slot.sel.t, tz);
+        return slot.setTime({ t: keys.find((x) => timeIn(x, tz) === prevTime) ?? keys.at(-1) });
       }
       let t2 = slot.sel.t2;
       if (t2 && (t2 < k || addDays(k, time.window.max_days) < t2)) t2 = addDays(k, Math.min(30, time.window.max_days));
@@ -256,12 +276,12 @@ export class TimeControl {
         const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
         for (let d = 1; d <= n; d++) {
           const k = `${view}-${String(d).padStart(2, "0")}`;
-          const has = steps.hasDay(k);
+          const has = steps.hasDay(k, tz);
           let ok = has;
           if (which === "end") ok = k >= minEnd && k <= maxEnd;
           else if (win) ok = true; // a window may start on any day
-          const cls = [has ? "has" : "", k === (cur && dayOf(cur)) ? "sel" : "", which === "end" && k >= minEnd && k <= (cur ?? "") ? "inrange" : ""].join(" ");
-          const isCur = k === (cur && dayOf(cur));
+          const cls = [has ? "has" : "", k === curDay ? "sel" : "", which === "end" && k >= minEnd && k <= (cur ?? "") ? "inrange" : ""].join(" ");
+          const isCur = k === curDay;
           const label = `${d} ${keyLabel(view, "month")}${has ? ", imagery in view" : ""}`; // "20 October 2026, …"
           html.push(
             `<button type="button" data-k="${k}" class="${cls}" ${ok ? "" : "disabled"} title="${has ? "Imagery in view" : "No imagery in view"}" aria-label="${esc(label)}"${isCur ? ` aria-current="date"` : ""}>${d}</button>`,

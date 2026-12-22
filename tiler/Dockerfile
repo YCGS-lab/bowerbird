@@ -55,6 +55,7 @@ RUN uv pip install --no-cache --target /router \
       "$(grep '^pmtiles==' /build/requirements.txt)" \
  && mkdir -p /router/ycgs_titiler/ogc \
  && cp /asset/ycgs_titiler/__init__.pyc /asset/ycgs_titiler/lookups.pyc /asset/ycgs_titiler/edge.pyc \
+       /asset/ycgs_titiler/limits.pyc \
        /asset/ycgs_titiler/router_handler.pyc /router/ycgs_titiler/ \
  && cp /asset/ycgs_titiler/ogc/*.pyc /asset/ycgs_titiler/ogc/products.yaml /router/ycgs_titiler/ogc/ \
  && python /build/slim.py /router /router.zip --strip

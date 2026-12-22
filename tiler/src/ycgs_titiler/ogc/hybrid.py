@@ -8,6 +8,11 @@ with byte ranges (header and root directory cached per archive, leaf
 directories in an LRU); anything else falls through to the dispatcher's
 providers. A tile missing from an archive (outside the sample, or empty)
 also falls through.
+
+Archives are cached by key and size, and keys are never reused: each build
+uploads under its own prefix (scripts/pmtiles/submit.py --build) and the
+index moves to it at once. A warm Lambda that read an archive's directories
+would otherwise read the bytes of a rebuilt archive at the old offsets.
 """
 
 from __future__ import annotations
@@ -85,7 +90,7 @@ class PMTilesSource:
         self.store = store if store is not None else S3Store(bucket)
         self.index: dict = {}
         self.loaded = 0.0
-        self.archives: dict[str, Archive] = {}
+        self.archives: dict[tuple[str, int | None], Archive] = {}
         self.lock = asyncio.Lock()
 
     async def _index(self) -> dict:
@@ -97,6 +102,9 @@ class PMTilesSource:
                     try:
                         raw = await obstore.get_async(self.store, self.index_key)
                         self.index = json.loads(bytes(await raw.bytes_async()))
+                        live = {(e["key"], e.get("bytes")) for es in self.index.get("products", {}).values()
+                                for e in es}
+                        self.archives = {k: v for k, v in self.archives.items() if k in live}
                     except Exception:
                         logger.warning("PMTiles index unavailable", exc_info=True)
                         self.index = self.index or {}
@@ -119,9 +127,10 @@ class PMTilesSource:
             w, s, east, n = e["bounds"]
             if lon1 <= w or lon0 >= east or lat1 <= s or lat0 >= n:
                 continue
-            a = self.archives.get(e["key"])
+            ck = (e["key"], e.get("bytes"))
+            a = self.archives.get(ck)
             if a is None:
-                a = self.archives[e["key"]] = Archive(self.store, e["key"])
+                a = self.archives[ck] = Archive(self.store, e["key"])
             try:
                 data = await a.tile(z, x, y)
             except Exception:

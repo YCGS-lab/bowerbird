@@ -377,8 +377,13 @@ def sample_tiles(p: P.Product) -> list[tuple[int, int, int]]:
 
 
 # region index
-def write_index(bucket: str, prefix: str) -> dict:
-    """index.json: product -> [{key, datetime, bounds, min_zoom, max_zoom, tile_type}] from the archives' headers."""
+def write_index(bucket: str, prefix: str, index_key: str = "index.json") -> dict:
+    """index.json: product -> [{key, datetime, bytes, bounds, min_zoom, max_zoom, tile_type}] from the headers of
+    the archives under `prefix` (one build, e.g. `b20261222T1500/`), written to `index_key` (the bucket's root
+    index.json, which YCGS_PMTILES_INDEX names: moving it to a new build is what switches the API over).
+
+    Archive keys are never overwritten: every build uploads under a new prefix (scripts/pmtiles/submit.py
+    --build), because warm Lambdas cache each archive's directories by key (ogc/hybrid.py)."""
     import boto3
     from pmtiles.tile import deserialize_header
 
@@ -408,8 +413,8 @@ def write_index(bucket: str, prefix: str) -> dict:
                 "min_zoom": h["min_zoom"], "max_zoom": h["max_zoom"],
                 "tile_type": "webp" if h["tile_type"] == TileType.WEBP else "png",
             })
-    index = {"bucket": bucket, "products": entries}
-    s3.put_object(Bucket=bucket, Key=f"{prefix}index.json", Body=json.dumps(index, indent=1).encode(),
+    index = {"bucket": bucket, "prefix": prefix, "products": entries}
+    s3.put_object(Bucket=bucket, Key=index_key, Body=json.dumps(index, indent=1).encode(),
                   ContentType="application/json", CacheControl="max-age=60")
     return index
 
@@ -474,12 +479,13 @@ async def amain() -> None:
         x.add_argument("--metrics", help="report JSON (default: next to the archive)")
     i = sub.add_parser("index")
     i.add_argument("--bucket", required=True)
-    i.add_argument("--prefix", default="")
+    i.add_argument("--prefix", default="", help="the build to index (its key prefix, e.g. b20261222T1500/)")
+    i.add_argument("--index-key", default="index.json")
     a = ap.parse_args()
     load_secrets()
 
     if a.cmd == "index":
-        idx = write_index(a.bucket, a.prefix)
+        idx = write_index(a.bucket, a.prefix, a.index_key)
         print(json.dumps({k: len(v) for k, v in idx["products"].items()}))
         return
 
@@ -507,6 +513,7 @@ async def amain() -> None:
                 tiles = [t for t in tiles if t[0] < p.max_zoom]
             jobs.append((pid, None, None, Path(a.out_dir) / pid / f"{stamp}.{a.format}.pmtiles", a.datetime, tiles))
 
+    failed = []  # jobs where every tile errored (e.g. missing credentials): the Batch job must fail, not succeed empty
     for pid, bbox, zr, out, when, *tiles in ([*j, None] if len(j) == 5 else j for j in jobs):
         rep = await build(pid, bbox, zr, out, a.format, when, a.landsat_source, a.concurrency,
                           tiles=tiles[0] if tiles else None)
@@ -521,12 +528,16 @@ async def amain() -> None:
         if not rep.tiles_written:
             out.unlink(missing_ok=True)
             print("    no tiles: no archive", flush=True)
+            if rep.errors:
+                failed.append(out.name)
         if a.upload:
             dest = upload_prefix(pid, a.upload)
             if out.exists():
                 _upload(out, dest + out.name)
                 print(f"    -> {dest}{out.name}", flush=True)
             _upload(metrics, dest + metrics.name)
+    if failed:
+        sys.exit(f"every tile failed: {', '.join(failed)}")
 
 
 def main() -> None:

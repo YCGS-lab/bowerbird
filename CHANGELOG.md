@@ -1,6 +1,75 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (unreleased)
+
+Bowerbird gets every map from one API. Upgrading a deployment from 0.8.x: Docs → Build →
+Complete stack (the tiler Lambdas are replaced, from container images to zip packages:
+plan with `-replace` on each region's `aws_lambda_alias.live`, then `just deploy` right
+after the apply, since the site and `env.json`'s `services.api` change together; delete the
+bucket's old `image-data/`).
+
+- Pre-production round:
+  - **ASTER GDEM v3** is back, global and live (Elevation → ASTER GDEM v3): the API's
+    `aster-elevation` and `aster-hillshade` collections, rendered next to the data
+    (titiler's terrain colors over −500 to 1500 m; hillshade with a per-zoom vertical scale,
+    preset renders take `zooms` now). Links to `aster-dem/*` keep working.
+  - **Request limits** on the public API, adjustable per stack (`tiler_limits`, env
+    `YCGS_LIMIT_*`): tile indices and zooms (tiles more than one zoom below or two above a
+    tiler-rendered collection's zooms are 404s), image sizes (2048 px), `datetime`
+    intervals (366 days; Landsat 366 and NISAR 90 from `products.yaml` `window`; only
+    single time steps elsewhere), dates (1900 to a year ahead), granule counts
+    (`items_limit` ≤ 100). They cover the OGC API and the raw endpoints (`/datasets`,
+    `/cmr`, `/xarray`, `/cog`), which stay public. Docs → Tiler → One API → Request limits.
+  - A provider error sent as HTTP 200 (Esri's JSON, GIBS's XML) is a 502 and never cached;
+    before, it was kept a year in CloudFront as a tile. The router's `/healthz` no longer
+    shows the tiler's function ARN (the account ID).
+  - **PMTiles builds** each go under their own prefix (`b<UTC time>/`), with `index.json`
+    pointing at it; `submit.py prune` deletes older builds after the index moves. Warm
+    Lambdas cache archives by key and size, so a rebuild never serves a stale directory.
+    Products build in their deployment's region unless `submit.py` names another (ASTER
+    needs nasa's Earthdata login), and a build where every tile failed fails its Batch job.
+  - Tiles: a 5xx response's body is dropped before the retry, so a failed request no
+    longer stays open (pages over a flaky provider, such as USGS 3DEP, waited a minute).
+  - `?service.*` overrides in the page URL work on a local server only (`localhost`): on a
+    deployed site a link could send a stored Planet key to any host.
+  - Links naming images that were removed (pre-built snapshots, ICESat-2, PRISM, CT
+    impervious, Landsat panchromatic) open a "No longer available" notice and show Landsat
+    true color in those slots.
+  - The nasa tiler has 5120 MB by default (was 3008): NISAR mosaics peak at ~4.3 GB and
+    ran it out of memory. The cost guard's ceiling rises with it, from ~$17/h to ~$23/h.
+  - Landsat starts at zoom 8 (was 7), where Planetary Computer's mosaics start.
+  - `just deploy` leaves `website/image-data/` out (85 MB the site no longer reads).
+  - README rewritten for the single API; the docs moved with the repository to
+    <https://ycgs-lab.github.io/bowerbird/>.
+
+- Viewer round (stacked on the single API):
+  - **Place controls** next to the search box: mark the place with a dot, its box or nothing
+    (`pd=` in the URL), and ⌖ Go to place to fit every map back to it.
+  - **NISAR** reads GCOV V1 and the provisional collection in one search per parent tile
+    (V1 preferred, one granule per acquisition, HV granules only), so dates after 21 Oct 2026
+    appear; the source line says V1 or **provisional**. Window renders (median, average)
+    are now cached in the lookup cache too.
+  - **Compare layout**: a grid row per image with reserved space, so changing one image's
+    dataset no longer moves the other's controls or the map.
+  - **Overpass times** in the subtitles of Landsat, NISAR, Black Marble and Planet, as VIIRS
+    has ("~10:00 local solar time").
+  - **Colors**: a colorbar's palette, range, direction and outside-range handling can be
+    changed in the browser (tiles are recolored, not refetched; `cm`, `cr`, `crev`, `cout`
+    in the URL). Comparing two images of the same quantity offers **Sync colors** (on by
+    default): one palette over the overlap of their ranges, e.g. Landsat and VIIRS LST at
+    20-45 °C.
+  - **UTC / Local** toggle for times of day (GOES, ERA5-Land, SMAP): the civil time zone at
+    the map's center (vendored `tz-lookup`); `tz=local` in the URL.
+  - Dates are listed for the **middle 90% of the view**, so a date whose scenes only touch
+    the map's edge (a sliver in one corner) is no longer offered.
+  - With **Max cloud cover** set, "Timestep not available" says whether the cloud cover is
+    why ("… is above 10% cloud cover. Raise Max cloud cover to show it.") or not ("… at any
+    cloud cover").
+  - Animation: after Load imagery, the button's label change no longer re-wraps the controls
+    in a loop (the map was resizing every frame at some window widths).
+  - **UI test** (`scripts/website/ui-test/`, Docs → Build → UI test): a Playwright run through
+    the website, from the default page to every dataset at Niagara Falls and random places,
+    with the comparison modes and the animation.
 
 - One API for every map (Docs → Tiler → One API for every map): the tiler's OGC API dispatcher
   (`/xyz/{collection}/{z}/{x}/{y}.png`, `/collections`) renders or fetches every Bowerbird
@@ -14,7 +83,8 @@
 - The website draws every tile from that API (`services.api` in `env.json`): one tile
   path instead of eight, one host instead of eleven, 34% less JavaScript and a deck.gl-only
   vendor bundle (Docs → Website → One tile API: before and after). Pre-built COGs and the
-  ICESat-2 tool are removed. Some maps look different where the outside provider renders
+  ICESat-2 tool are removed, and with them PRISM, CT impervious surfaces 2023 and Landsat
+  panchromatic (pre-built only, with no API collection yet). Some maps look different where the outside provider renders
   them (3DEP and Connecticut lidar use Esri's color ramps).
 
 - Tiler Lambdas are zip packages on the managed Python 3.14 runtime (`tiler_packaging`,

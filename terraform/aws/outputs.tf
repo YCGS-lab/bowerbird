@@ -58,7 +58,7 @@ output "aws_config" {
 output "deploy_commands" {
   description = "Run from the repository root."
   value       = <<-EOT
-    aws --profile ${var.name}-deploy s3 sync website/ s3://${aws_s3_bucket.site.id}/ --delete --exclude ".DS_Store"${var.env == null ? "" : " --exclude env.json"} --cache-control "public, max-age=300"
+    aws --profile ${var.name}-deploy s3 sync website/ s3://${aws_s3_bucket.site.id}/ --delete --exclude ".DS_Store" --exclude "image-data/*"${var.env == null ? "" : " --exclude env.json"} --cache-control "public, max-age=300"
     aws --profile ${var.name}-deploy cloudfront create-invalidation --distribution-id ${aws_cloudfront_distribution.site.id} --paths "/*"
   EOT
 }

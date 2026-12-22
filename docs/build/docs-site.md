@@ -2,7 +2,7 @@
 
 These pages are a [VitePress](https://vitepress.dev/) site in `docs/`,
 published to GitHub Pages at
-<https://ycgs-lab.github.io/multi-resolution-new-haven/> by a GitHub Actions
+<https://ycgs-lab.github.io/bowerbird/> by a GitHub Actions
 workflow. The map viewer itself (Bowerbird, `website/`) is deployed
 separately, to S3 and CloudFront ([Deployment](./deploy)).
 

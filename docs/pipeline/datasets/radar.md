@@ -87,3 +87,46 @@ median or average pixel, which also reduces speckle). Each tile takes 5-10 s
 the dataset is slow; the animation tab's pre-loading helps. (An earlier
 version stored one granule as a local COG for speed.)
 :::
+
+## Two collections: V1 and provisional <Badge type="warning" text="decision" />
+
+::: code-group
+<<< @/../tiler/src/ycgs_titiler/granules.py#collections [tiler/src/ycgs_titiler/granules.py#collections]
+<<< @/../website/js/time.js#prefer-granules [website/js/time.js#prefer-granules]
+:::
+
+ASF published NISAR GCOV first in a provisional collection
+(`C2854338529-ASF`), which stopped on 21 Oct 2026, then in
+`NISAR_L2_GCOV_V1` (`C3622241360-ASF`): from Nov 2025, reprocessed, and current
+(to mid-December 2026 when this was written). The two overlap in time
+only in places; St. Petersburg's V1 granules start on 25 Oct 2026, so its
+newest date was stuck at 21 Oct while only the provisional collection was read.
+
+::: warning Design decision: read both, prefer V1
+- **One search for both.** The `nisar-gcov` preset's
+  `collection_concept_id` is `C3622241360-ASF,C2854338529-ASF` (in order of
+  preference). The tiler sends it to CMR as a repeated key
+  (`MultiGranuleSearch`), one search per parent tile, cached as before
+  ([Lookup cache](/tiler/lookup-cache)); the website's date list does the same
+  (`collection_concept_id[]`).
+- **One granule per acquisition.** An acquisition (track, direction, frame,
+  start time, from the granule name) can be in both collections, and V1 has
+  reprocessings (`_001`, `_002`). `prefer()` (tiler) and `preferGranules`
+  (website, so the dates match the tiles) keep the earliest collection in the
+  list, then the highest counter.
+- **HV only.** Single-polarization granules (HH only) are skipped by CMR
+  attributes (`FREQUENCY_A_POLARIZATION` or `FREQUENCY_B_POLARIZATION`
+  includes HV): every NISAR product but HH needs HV.
+- **Said in the source line.** The key's source names the version of what is
+  drawn: "NISAR L2 GCOV V1", "NISAR L2 GCOV **provisional**" (bold), or
+  "V1 + **provisional**" for a window that mixes them (`Slot.versions`).
+:::
+
+::: info Bright, saturated areas: radio-frequency interference
+Over St. Petersburg the dates checked are almost all yellow (HH and HV both at the
+top of their ranges). ASF's own browse images of the same granules
+(provisional 20 Oct 2026; V1 7 and 12 Dec 2026, two tracks) show the same
+large bright blobs, while the New Haven granules look normal. That is
+L-band radio-frequency interference in the data, not a rendering problem;
+the tiles show what the granules contain.
+:::

@@ -55,11 +55,11 @@ variable "extra_cors_origins" {
 variable "tiler_lambda_memory" {
   description = "Tiler Lambda memory (MB) per regional deployment."
   type        = map(number)
-  default     = { nasa = 3008, noaa = 2048, ecmwf = 2048 }
+  default     = { nasa = 5120, noaa = 2048, ecmwf = 2048 } # nasa: NISAR mosaics peak at ~4.3 GB
 }
 
 variable "tiler_reserved_concurrency" {
-  description = "Cap on concurrent tiler executions per deployment (cost guard): the default caps the tiler at ~$17/h with every instance busy (see the tiler module)."
+  description = "Cap on concurrent tiler executions per deployment (cost guard): the default caps the tiler at ~$23/h with every instance busy (see the tiler module)."
   type        = map(number)
   default     = { nasa = 60, noaa = 60, ecmwf = 30 }
 }
@@ -80,6 +80,12 @@ variable "tiler_upstream_mode" {
   description = "Outside providers' tiles (Planetary Computer, Esri, GIBS): proxy (fetched by the tiler, cached in CloudFront) or redirect"
   type        = string
   default     = "proxy"
+}
+
+variable "tiler_limits" {
+  description = "Request limits of the tiler's public API (see the tiler module's `limits`), e.g. { max_window_days = 180 }; empty: the defaults in limits.py"
+  type        = map(string)
+  default     = {}
 }
 
 variable "tiler_router" {

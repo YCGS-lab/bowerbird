@@ -59,10 +59,15 @@ Keys are strings that sort in time order: `"2023"`, `"2026-07"`,
 
 ## Which timesteps have data in view
 
-`availability(catalog, product, bbox)` lists the timesteps over the area in
-view (rounded out a little, so small pans reuse the last answer; cached;
-for views larger than 2°, only their central 2° box, so searches stay fast
-when zoomed out over a region).
+`availability(catalog, product, bbox)` lists the timesteps over the middle
+90% of the view: 5% comes off each side, so a date whose scenes only touch
+the edge of the map is not listed (a sliver of imagery in one corner of an
+otherwise empty map looks like a bug). The box is then rounded outward, by at
+most 2.5% of the view on each side, so small pans reuse the last answer
+(cached). Views larger than 2° use only their central 2° box, so searches
+stay fast when zoomed out over a region.
+
+<<< @/../website/js/time.js#search-box
 `Steps` is a sorted set with the questions the UI asks (latest, previous /
 next with data, days with data in a month, timesteps of a day);
 `HourlySteps` answers the same for "every hour" without listing 650 000
@@ -134,7 +139,11 @@ grid slot and the animation each have one.
 <<< @/../website/js/slot.js#slot-blocker
 
 `status()` adds the time questions: still listing timesteps, no imagery in
-view, no imagery on the selected date here ("Timestep not available"). The
+view, no imagery on the selected date here ("Timestep not available"). When
+a filter is set (Max cloud cover), the message says whether it is the reason:
+"Timestep not available at the current cloud cover: the imagery for 18 Sep
+2026 in view is above 10% cloud cover. Raise Max cloud cover to show it."
+or "… no imagery for 18 Sep 2026 in view, at any cloud cover." The
 maps draw nothing for the slot and show the reason in the middle of the map,
 with an "Enter API key" button for locked datasets:
 
@@ -162,6 +171,31 @@ with an "Enter API key" button for locked datasets:
 
 <<< @/../website/js/timecontrol.js#calendar
 
+### UTC or local time <Badge type="warning" text="decision" />
+
+::: code-group
+<<< @/../website/js/tz.js#zone [website/js/tz.js#zone]
+<<< @/../website/js/tz.js#tz-toggle [website/js/tz.js#tz-toggle]
+:::
+
+Images with times of day (GOES LST hourly, ERA5-Land hourly, SMAP L4
+3-hourly) have a **UTC / Local** toggle next to their time controls and in
+the Animation timeline. Local is the civil time zone at the center of the
+image's map: `tz-lookup` (vendored, 72 kB) gives the IANA zone of a
+longitude and latitude, and `Intl.DateTimeFormat` the time and the zone's
+short name ("14 Dec 2026, 15:00 EST"; outside the US often "GMT+3").
+
+- **Display only.** Keys, the times in the URL and the API's requests stay
+  UTC; `keyLabel(key, step, {tz})`, `Steps.label(key, tz)` and
+  `Steps.inDay(day, tz)` / `hasDay(day, tz)` take the zone. In local time the
+  calendar's days and the time-of-day list are local days, so an evening in
+  New Haven is on its own date, not the next UTC day.
+- **Global.** One setting for every map (`tz=local` in the URL, and
+  localStorage); a link without `tz=` keeps the browser's setting.
+- **Civil time, not solar time.** The overpass times in the subtitles
+  ("~13:30 local solar time") are solar times, which follow longitude; the
+  toggle uses the clock time people read, with its daylight saving.
+
 ## From a timestep to tiles
 
 The time context (`slot.ctx()`: timestep, window as ISO times, options,
@@ -185,9 +219,12 @@ which provider serves a product.
 - **The tile API.** `env.json` is `{"services": {"api": "<url>"}}`, written
   by `terraform/complete` with the deployed API's URL. Without it, every
   product is grayed out with a ☁ icon and the reason as a tooltip.
+  On a local server (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`),
   `?service.api=<url>` in the page URL sets it, for testing against a local
   or test deployment, e.g. `?service.api=http://localhost:8100` with
   `tiler/serve-local.sh` ([running the tiler](/tiler/operations#locally)).
+  Deployed sites ignore `?service.*`: a link could otherwise send a stored
+  Planet key to any host.
 - **Credentials.** The 🔑 Credentials button opens a dialog for the Planet
   key. It stays in the browser (sessionStorage, or localStorage with
   "Remember") and is sent to Planet's Basemaps API (the month list) and,

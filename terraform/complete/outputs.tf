@@ -4,7 +4,7 @@ output "url" {
 }
 
 output "tiler_url" {
-  description = "The tiler (also in the website's env.json as services.tiler)."
+  description = "The tiler (also in the website's env.json as services.api)."
   value       = module.tiler.url
 }
 

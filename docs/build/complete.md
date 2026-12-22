@@ -14,7 +14,7 @@ flowchart LR
     tiler["module tiler<br/>(terraform/tiler)"]
     places["module places<br/>(terraform/places)"]
   end
-  tiler -->|"url → services.tiler"| env["env.json<br/>in the site's bucket"]
+  tiler -->|"url → services.api"| env["env.json<br/>in the site's bucket"]
   places -->|"url → services.places"| env
   site -->|"site origin → cors_origins"| tiler & places
   places -->|"API and Lambda → cost guard"| tiler
@@ -30,10 +30,10 @@ flowchart LR
 
 - **The website finds the tiler.** The site module takes an optional `env`:
   the contents of the website's `env.json`. `complete` passes the
-  repository's `website/env.json` with `services.tiler` set to the tiler's
+  repository's `website/env.json` with `services.api` set to the tiler's
   URL, and the site module writes it to the bucket (`Cache-Control:
   no-cache`). Its `deploy_commands` then sync `website/` with `--exclude
-  env.json`, so a deploy cannot put the repository's `"tiler": null` back.
+  env.json`, so a deploy cannot put the repository's `"api": null` back.
   Without `env`, nothing changes: `website/env.json` is deployed as is.
 - **The place search** (`places = true` by default) gets the same CORS
   origins, goes into `env.json` as `services.places`, and is watched and
@@ -70,8 +70,30 @@ Then deploy `website/` with the `deploy_commands` output, as for the site
 module alone; `env.json` is already in place. Besides the site module's
 outputs, `tiler_url`, `places_url` (null with `places = false`) and `env`
 give the wired URLs, `tiler_deployments` each region's function, API
-endpoint and lookup table, and `tiler_guard` the cost guard's alert topic,
-kill switch and budget.
+endpoint and lookup table, `tiler_guard` the cost guard's alert topic,
+kill switch and budget, and `tiler_pmtiles` the PMTiles buckets and Batch
+queues (`scripts/pmtiles/submit.py --config`).
+
+### Upgrading from 0.8
+
+0.9 moves the tiler from container images to zip packages, which replaces
+each region's Lambda function. Its `live` alias would then be updated to a
+version of the old function and fail, so replace the aliases in the same
+apply, and deploy the site right after it (the new site reads
+`services.api`, the old one `services.tiler`):
+
+```sh
+tofu plan -out tfplan \
+  -replace='module.<name>.module.tiler.module.nasa.aws_lambda_alias.live' \
+  -replace='module.<name>.module.tiler.module.noaa.aws_lambda_alias.live' \
+  -replace='module.<name>.module.tiler.module.ecmwf.aws_lambda_alias.live'
+tofu apply tfplan && just deploy
+aws s3 rm s3://<site bucket>/image-data/ --recursive   # no longer deployed or read
+```
+
+Drop a `tiler_snap_start` override (zip packages start without it), and
+with `tiler_pmtiles = true` build the places' PMTiles afterwards
+(`submit.py sites`, `wait`, `index`).
 
 ### Settings
 
@@ -80,9 +102,14 @@ passed on to their modules (`variables.tf`):
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `tiler_lambda_memory` | `{ nasa = 3008, noaa = 2048, ecmwf = 2048 }` | Lambda memory (MB) per regional deployment; CPU scales with it |
-| `tiler_reserved_concurrency` | `{ nasa = 60, noaa = 60, ecmwf = 30 }` | Cap on concurrent executions: ~$17/h with every instance busy ([Cost guard](/tiler/guard#reserved-concurrency)) |
-| `tiler_snap_start` | `true` for all three | SnapStart per deployment. Each published version's snapshot is billed around the clock (~$8/month per 2 GB), used or not; turn it off for a rarely used deployment, whose first request after a pause then pays a full cold start. Give all three keys |
+| `tiler_lambda_memory` | `{ nasa = 5120, noaa = 2048, ecmwf = 2048 }` | Lambda memory (MB) per regional deployment; CPU scales with it |
+| `tiler_reserved_concurrency` | `{ nasa = 60, noaa = 60, ecmwf = 30 }` | Cap on concurrent executions: ~$23/h with every instance busy ([Cost guard](/tiler/guard#reserved-concurrency)) |
+| `tiler_snap_start` | `false` for all three | SnapStart per deployment. Each published version's snapshot is billed around the clock (~$8/month per 2 GB), used or not; zip packages start in 3-5 s without it. Give all three keys |
+| `tiler_packaging` | `"zip"` | `zip` (managed Python runtime) or `image` (container images in ECR) |
+| `tiler_router` | `true` | A router Lambda in front of each regional tiler (needs `zip`): metadata, outside providers and PMTiles without starting the tiler ([Router Lambda](/tiler/single-api#router-lambda)) |
+| `tiler_upstream_mode` | `"proxy"` | Outside providers' tiles (Planetary Computer, Esri, GIBS): `proxy` (fetched by the API, cached in CloudFront) or `redirect` |
+| `tiler_pmtiles` | `false` | A PMTiles bucket and AWS Batch build environment per region; pre-built tiles are served before rendering ([Hybrid PMTiles](/tiler/single-api#hybrid-pmtiles)) |
+| `tiler_limits` | `{}` (the code's defaults) | Request limits, e.g. `{ max_window_days = 400 }`: `max_zoom`, `zoom_below`, `zoom_above`, `max_pixels`, `max_window_days`, `max_items`, `earliest` ([Request limits](/tiler/single-api#request-limits)) |
 | `tiler_keep_versions` | `1` | Published Lambda versions kept per deployment, the live one included. With 1, rolling back means redeploying an earlier ref ([Version pruning](/tiler/infrastructure#version-pruning)) |
 | `tiler_throttling_rate_limit`, `tiler_throttling_burst_limit` | `100`, `200` | API Gateway requests per second and burst, per deployment |
 | `tiler_origin_shield` | `true` | CloudFront Origin Shield in front of each region ([CloudFront](/tiler/cloudfront)) |

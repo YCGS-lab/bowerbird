@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy", "rasterio", "pyproj", "matplotlib", "pillow"]
+# dependencies = ["numpy", "rasterio", "pyproj", "matplotlib", "pillow", "pyyaml"]
 # ///
 """Write website/catalog.json: the image menu for the web viewer.
 
@@ -83,6 +83,8 @@ TREE = [
         "Elevation",
         item("3dep", "elevation", "Bare-earth elevation: USGS 3DEP (~1 m)", "USGS 3DEP elevation"),
         item("3dep", "hillshade", "Hillshade: USGS 3DEP (~1 m)", "USGS 3DEP hillshade"),
+        item("aster-dem", "elevation", "Elevation: ASTER GDEM v3 (30 m, global)", "ASTER GDEM v3 elevation"),
+        item("aster-dem", "hillshade", "Hillshade: ASTER GDEM v3 (30 m, global)", "ASTER GDEM v3 hillshade"),
     ),
     group(
         "Radar: NISAR L-band SAR (slow: ~5-10 s per tile)",
@@ -148,10 +150,11 @@ LINKS = {
     "ct-lidar": dict(info="https://maps.cteco.uconn.edu/data/lidar/", data="https://maps.cteco.uconn.edu/download/"),
     "3dep": dict(info="https://www.usgs.gov/3d-elevation-program", data="https://apps.nationalmap.gov/downloader/"),
     # Earthdata Search: the collection, with Greater New Haven drawn as the search box
+    "aster-dem": dict(info="https://www.earthdata.nasa.gov/data/catalog/lpcloud-astgtm-003", data=EARTHDATA_SEARCH.format("C1711961296-LPCLOUD")),
     "viirs-lst": dict(info="https://www.earthdata.nasa.gov/data/catalog/lpcloud-vnp21a1d-002", data=EARTHDATA_SEARCH.format("C2545314555-LPCLOUD")),
     "goes-lst": dict(info="https://www.star.nesdis.noaa.gov/goesr/product_land_lst.php", data="https://noaa-goes19.s3.amazonaws.com/index.html#ABI-L2-LSTC/"),
     "era5-land": dict(info="https://www.ecmwf.int/en/era5-land", data="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land?tab=download"),
-    "nisar-gcov": dict(info="https://science.nasa.gov/mission/nisar/", data=EARTHDATA_SEARCH.format("C2854338529-ASF")),
+    "nisar-gcov": dict(info="https://science.nasa.gov/mission/nisar/", data=EARTHDATA_SEARCH.format("C3622241360-ASF")),
     "smap": dict(info="https://smap.jpl.nasa.gov/", data="https://nsidc.org/data/spl4smgp/versions/8"),
     "chirps": dict(info="https://www.chc.ucsb.edu/data/chirps3", data="https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/final/sat/"),
     "viirs-nightlights": dict(
@@ -184,6 +187,8 @@ COLLECTIONS = {
     "era5-land/t2m": "era5-t2m",
     "3dep/elevation": "3dep-elevation",
     "3dep/hillshade": "3dep-hillshade",
+    "aster-dem/elevation": "aster-elevation",
+    "aster-dem/hillshade": "aster-hillshade",
     **{f"nisar-gcov/{k}": f"nisar-{k}" for k in ("balanced", "vegetation", "urban", "water", "hh", "hv")},
     "smap/sm_rootzone": "smap-rootzone",
     "chirps/precip": "chirps-precip",
@@ -306,9 +311,30 @@ def resolve(node: dict, products: dict, seen: set) -> dict | None:
 # endregion load-and-resolve
 
 
+# region window-check
+def check_windows(products: dict) -> None:
+    """The website's time windows (end date up to max_days after the start) must be what the tile API
+    accepts: `window.max_days` in products.yaml (the API answers 400 beyond it, tiler/.../limits.py)."""
+    import yaml
+
+    api = yaml.safe_load((config.REPO / "tiler/src/ycgs_titiler/ogc/products.yaml").read_text())["products"]
+    bad = []
+    for pid, prod in products.items():
+        site = ((prod.get("time") or {}).get("window") or {}).get("max_days")
+        want = (api.get(prod["collection"], {}).get("window") or {}).get("max_days")
+        if site != want:
+            bad.append(f"{pid}: website window {site} days, products.yaml {prod['collection']} window.max_days {want}")
+    if bad:
+        sys.exit("time windows differ from the tile API's:\n  " + "\n  ".join(bad))
+
+
+# endregion window-check
+
+
 def main():
     # region catalog-json
     _, products = load_specs()
+    check_windows(products)
     seen = set()
     tree = [n for n in (resolve(g, products, seen) for g in TREE) if n]
     other = [resolve(item(*pid.split("/", 1), pid.replace("/", ": ")), products, seen) for pid in products if pid not in seen]

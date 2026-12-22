@@ -24,8 +24,13 @@ GRANULE_JSON = config.DATA / DATASET / "granule.json"
 
 # region titiler-cmr-params
 TITILER_CMR = "https://openveda.cloud/api/titiler-cmr"  # production; same app/version as staging
-COLLECTION_CONCEPT_ID = "C2854338529-ASF"  # NISAR Provisional L2 GCOV
+COLLECTION_CONCEPT_ID = "C2854338529-ASF"  # NISAR Provisional L2 GCOV (to 21 Oct 2026)
 SHORT_NAME = "NISAR_L2_GCOV_PROVISIONAL_V1"
+# What the website lists and the tile API reads, in order of preference: V1 (from Nov 2025), then
+# provisional; the label goes on the source line ("NISAR L2 GCOV V1", "... provisional").
+COLLECTIONS = {"C3622241360-ASF": "V1", COLLECTION_CONCEPT_ID: "provisional"}
+# Dual-pol granules only (single-pol ones have no HVHV), as the tile API's search
+POLARIZATION_FILTER = ["string,FREQUENCY_A_POLARIZATION,HV", "string,FREQUENCY_B_POLARIZATION,HV"]
 GROUP = "/science/LSAR/GCOV/grids/frequencyA"  # finest grid (frequency B is coarser)
 VARIABLES = ["HHHH", "HVHV"]
 

@@ -10,6 +10,7 @@
 // for the filters).
 
 import { credential, env } from "./env.js";
+import { localDay, localDayRange, localTime } from "./tz.js";
 
 // --------------------------------------------------------------------------
 // Keys
@@ -55,9 +56,16 @@ export const isoKey = (iso, step) => dateKey(new Date(iso), step);
 /** Day ("YYYY-MM-DD") of a key with a day. */
 export const dayOf = (key) => key.slice(0, 10);
 
-/** Readable timestep, e.g. "18 Sep 2026", "July 2026", "20 Jul 2026, 14:00 UTC". */
-export function keyLabel(key, step, { short = false } = {}) {
+/**
+ * Readable timestep, e.g. "18 Sep 2026", "July 2026", "20 Jul 2026, 14:00 UTC"; with a time zone
+ * `tz` (tz.js), times of day are local: "20 Jul 2026, 10:00 EDT".
+ */
+export function keyLabel(key, step, { short = false, tz = null } = {}) {
   if (!key) return "";
+  if (tz && key.length > 10) {
+    const d = keyStart(key, step);
+    return `${keyLabel(localDay(d, tz), "day")}, ${localTime(d, tz)}`;
+  }
   if (step === "year") return key;
   const y = key.slice(0, 4);
   const mo = +key.slice(5, 7) - 1;
@@ -124,17 +132,32 @@ export class Steps {
     return this.keys.slice(lowerBound(this.keys, a), lowerBound(this.keys, b + "￿"));
   }
 
-  hasDay(day) {
-    return this.dayset.has(day);
+  /** Whether a day has timesteps (with a time zone `tz`: a local day). */
+  hasDay(day, tz = null) {
+    return tz && this.keys[0]?.length > 10 ? this.localDays(tz).has(day) : this.dayset.has(day);
   }
 
   hasMonth(month) {
     return this.monthset.has(month);
   }
 
-  /** Timesteps on a day. */
-  inDay(day) {
-    return this.between(day, day);
+  /** Timesteps on a day (with a time zone `tz`: a local day). */
+  inDay(day, tz = null) {
+    return tz && this.keys[0]?.length > 10 ? (this.localDays(tz).get(day) ?? []) : this.between(day, day);
+  }
+
+  /** Local day -> its timesteps, in a time zone (memoized). */
+  localDays(tz) {
+    if (this.local?.tz !== tz) {
+      const days = new Map();
+      for (const k of this.keys) {
+        const d = localDay(keyStart(k, this.step), tz);
+        if (!days.has(d)) days.set(d, []);
+        days.get(d).push(k);
+      }
+      this.local = { tz, days };
+    }
+    return this.local.days;
   }
 
   /** The timesteps whose entry passes `fn`. */
@@ -142,8 +165,8 @@ export class Steps {
     return new Steps(this.step, [...this.map.values()].filter(fn));
   }
 
-  label(key) {
-    return this.map.get(key)?.label ?? keyLabel(key, this.step);
+  label(key, tz = null) {
+    return this.map.get(key)?.label ?? keyLabel(key, this.step, { tz });
   }
 
   params(key) {
@@ -181,6 +204,35 @@ export function dayRange(first, last) {
   const [a, b] = [keyLabel(first, "day"), keyLabel(last, "day")];
   return first.slice(0, 4) === last.slice(0, 4) ? `${a.slice(0, -5)} – ${b}` : `${a} – ${b}`;
 }
+
+// #region prefer-granules
+// NISAR L2 product names: ..._GCOV_{cycle}_{track}_{A|D}_{frame}_{mode}_{pol}_{obs}_{start}_{end}_{crid}_..._{counter}
+const NISAR_NAME = /^NISAR_L2_[A-Z]+_GCOV_\d{3}_(\d{3})_([AD])_(\d{3})_\w{4}_\w{4}_\w_(\d{8}T\d{6})_\d{8}T\d{6}_\w+_(\d{3})$/;
+
+/** [what a granule shows, its product counter]: the same key is the same acquisition. */
+function acquisitionOf(name) {
+  const m = NISAR_NAME.exec(name);
+  return m ? [`${m[1]}_${m[2]}_${m[3]}_${m[4]}`, +m[5]] : [name, 0];
+}
+
+const entriesReprocessed = (groups) => [...groups.values()].some((g) => g.items.some((i) => acquisitionOf(i.granule)[1] > 1));
+
+/** One item per acquisition: the earliest collection in `ids`, then the highest counter (tiler granules.py prefer()). */
+function preferGranules(items, ids) {
+  const rank = (i) => [ids.indexOf(i.collection) < 0 ? ids.length : ids.indexOf(i.collection), -acquisitionOf(i.granule)[1]];
+  const worse = (x, y) => {
+    const [a, b] = [rank(x), rank(y)];
+    return a[0] - b[0] || a[1] - b[1];
+  };
+  const best = new Map();
+  for (const i of items) {
+    const k = acquisitionOf(i.granule)[0];
+    const cur = best.get(k);
+    if (!cur || worse(i, cur) < 0) best.set(k, i);
+  }
+  return [...best.values()];
+}
+// #endregion prefer-granules
 
 function lowerBound(arr, x) {
   let lo = 0;
@@ -241,9 +293,9 @@ export class HourlySteps {
     return out;
   }
 
-  hasDay(day) {
-    const d = new Date(`${day}T00:00:00Z`);
-    return d <= this.end && +d + 86400e3 > +this.start;
+  hasDay(day, tz = null) {
+    const [a, b] = tz ? localDayRange(day, tz) : [new Date(`${day}T00:00:00Z`), new Date(Date.parse(`${day}T00:00:00Z`) + 86400e3)];
+    return a <= this.end && b > this.start;
   }
 
   hasMonth(month) {
@@ -251,16 +303,19 @@ export class HourlySteps {
     return d <= this.end && +keyEnd(month, "month") > +this.start;
   }
 
-  inDay(day) {
-    return this.between(`${day}T00:00Z`, `${day}T23:00Z`);
+  inDay(day, tz = null) {
+    if (!tz) return this.between(`${day}T00:00Z`, `${day}T23:00Z`);
+    const [a, b] = localDayRange(day, tz);
+    // (whole hours within the day: a zone at :30 starts its day at the next hour)
+    return this.between(dateKey(new Date(Math.ceil(a / 3600e3) * 3600e3), "hour"), dateKey(new Date(+b - 1), "hour"));
   }
 
   filter() {
     return this;
   }
 
-  label(key) {
-    return keyLabel(key, "hour");
+  label(key, tz = null) {
+    return keyLabel(key, "hour", { tz });
   }
 
   params() {
@@ -322,21 +377,22 @@ const CACHE_MAX = 200;
 
 /**
  * The timesteps of a product with data over `bbox` ([w, s, e, n], degrees):
- * a Promise of Steps / HourlySteps. Cached; boxes are rounded outward a little
- * so that small pans reuse the last answer.
+ * a Promise of Steps / HourlySteps. The search covers the middle of the view
+ * (insetBox), rounded outward a little so that small pans reuse the last
+ * answer (cached).
  */
 // #region availability
 export function availability(catalog, product, bbox) {
   const time = product.time;
   const a = time.availability;
-  const box = roundBox(capBox(bbox));
+  const box = roundBox(capBox(insetBox(bbox)));
   let key;
   if (a.type === "list") key = `${product.id}|list`;
   else if (a.type === "api") key = `api|${product.collection}`;
   else if (a.type === "range") key = `${product.id}|range`;
   else if (a.type === "planet") key = `planet|${a.prefix}|${credential("planet").slice(-6)}`;
   else if (a.type === "stac") key = `stac|${a.collection}|${JSON.stringify(a.query ?? [])}|${time.step}|${box}`;
-  else key = `${a.type}|${a.concept_id}|${time.step}|${box}`;
+  else key = `${a.type}|${(a.concept_ids ?? [a.concept_id]).join(",")}|${(a.attributes ?? []).join(";")}|${time.step}|${box}`;
   if (!cache.has(key)) {
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
     const p = PROVIDERS[a.type](catalog, product, a, box).catch((err) => {
@@ -348,6 +404,18 @@ export function availability(catalog, product, bbox) {
   return cache.get(key);
 }
 // #endregion availability
+
+// #region search-box
+/**
+ * The middle 90% of the view (5% off each side): a date whose scenes only touch the edge of the
+ * map is not listed (a sliver of imagery in a corner of an otherwise empty map looks like a bug).
+ */
+const AVAIL_INSET = 0.05;
+export function insetBox([w, s, e, n]) {
+  const dx = (e - w) * AVAIL_INSET;
+  const dy = (n - s) * AVAIL_INSET;
+  return [w + dx, s + dy, e - dx, n - dy];
+}
 
 /**
  * The box to list timesteps for: the view, or for large views (zoomed out
@@ -363,12 +431,18 @@ function capBox([w, s, e, n]) {
   return [cx - hx, cy - hy, cx + hx, cy + hy];
 }
 
-function roundBox([w, s, e, n]) {
-  const q = Math.max(e - w, n - s) / 8 || 0.01;
-  const step = 10 ** Math.floor(Math.log10(q));
+/**
+ * Rounded outward (to a larger box) to a step of at most 1/40 of its shorter side, so rounding
+ * gives back at most 2.5% of the view on each side (the search box is 90-95% of the view).
+ */
+export function roundBox([w, s, e, n]) {
+  const q = Math.min(e - w, n - s) / 40 || 0.001;
+  const p = 10 ** Math.floor(Math.log10(q));
+  const step = [5, 2, 1].map((m) => m * p).find((x) => x <= q); // 1-2-5 steps
   const r = (v, f) => +(f(v / step) * step).toFixed(6);
   return [r(Math.max(-180, w), Math.floor), r(Math.max(-85, s), Math.floor), r(Math.min(180, e), Math.ceil), r(Math.min(85, n), Math.ceil)];
 }
+// #endregion search-box
 
 async function getJSON(url, init, what) {
   const res = await fetch(url, init);
@@ -457,19 +531,22 @@ const PROVIDERS = {
   // #endregion avail-stac
 
   // #region avail-cmr
-  /** CMR granules over the box, grouped by timestep. */
+  /**
+   * CMR granules over the box, grouped by timestep. Several collections (`concept_ids`, in order
+   * of preference) are one search; an acquisition in more than one keeps the preferred
+   * collection's granule (and a reprocessing, _002, over _001), as the tile API does
+   * (tiler granules.py prefer()). Each item has its collection's `version` label, if any.
+   */
   async cmr(catalog, product, a, box) {
     const step = product.time.step;
+    const ids = a.concept_ids ?? [a.concept_id];
     const groups = new Map();
     let searchAfter = null;
     let n = 0;
     while (n < a.max_items) {
-      const p = new URLSearchParams({
-        collection_concept_id: a.concept_id,
-        bounding_box: box.join(","),
-        page_size: "2000",
-        sort_key: "-start_date",
-      });
+      const p = new URLSearchParams({ bounding_box: box.join(","), page_size: "2000", sort_key: "-start_date" });
+      for (const id of ids) p.append("collection_concept_id[]", id);
+      for (const at of a.attributes ?? []) p.append("attribute[]", at);
       const res = await fetch(`https://cmr.earthdata.nasa.gov/search/granules.json?${p}`, {
         headers: searchAfter ? { "CMR-Search-After": searchAfter } : {},
       });
@@ -478,12 +555,19 @@ const PROVIDERS = {
       for (const g of entries) {
         const k = isoKey(g.time_start, step);
         if (!groups.has(k)) groups.set(k, { key: k, items: [] });
-        groups.get(k).items.push({ granule: g.title, start: g.time_start, footprint: cmrRings(g) });
+        groups.get(k).items.push({
+          granule: g.title,
+          start: g.time_start,
+          footprint: cmrRings(g),
+          collection: g.collection_concept_id,
+          version: a.versions?.[g.collection_concept_id] ?? null,
+        });
       }
       n += entries.length;
       searchAfter = res.headers.get("CMR-Search-After");
       if (!searchAfter || entries.length < 2000) break;
     }
+    if (ids.length > 1 || entriesReprocessed(groups)) for (const g of groups.values()) g.items = preferGranules(g.items, ids);
     return new Steps(step, [...groups.values()]);
   },
   // #endregion avail-cmr

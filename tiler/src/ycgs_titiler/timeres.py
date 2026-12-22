@@ -78,8 +78,11 @@ def step_range(t: dt.datetime, step: str) -> tuple[dt.datetime, dt.datetime]:
 
 
 def list_granules(ds: Dataset, aoi, start: dt.datetime, end: dt.datetime, limit: int = 500) -> list[dict]:
+    # "A,B" (several collections): CMR takes the key repeated (one collection stays a string,
+    # so cached entries keep their keys)
+    ids = [c.strip() for c in str(ds.params["collection_concept_id"]).split(",") if c.strip()]
     params = {
-        "collection_concept_id": ds.params["collection_concept_id"],
+        "collection_concept_id": ids if len(ids) > 1 else ids[0],
         "temporal": f"{iso(start)},{iso(end)}",
         "bounding_box": ",".join(map(str, aoi)),
         "page_size": limit,

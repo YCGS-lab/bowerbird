@@ -23,6 +23,8 @@ import {
   unproject,
   viewBounds,
 } from "./mapview.js";
+import { overlap, sameQuantity, sharedStyle } from "./colors.js";
+import { openColorEditor } from "./colors-ui.js";
 import { openCredentials } from "./env.js";
 import { Picker } from "./picker.js";
 import { Slot, slippyZoom } from "./slot.js";
@@ -51,6 +53,8 @@ export class Viewer {
       b: new TimeControl(root.querySelector("#time-b"), this.slots.b),
     };
     this.compare = false;
+    // A and B with the same quantity (e.g. two land surface temperatures) share their colors
+    this.syncColors = true;
     this.mode = "swipe";
     this.opacity = 0.5;
     this.swipe = 0.5; // divider position, fraction of the map width
@@ -84,6 +88,12 @@ export class Viewer {
       this.update();
     });
     root.querySelector("#viewer-reset").addEventListener("click", () => this.reset());
+    root.querySelector("#sync-colors").addEventListener("change", (e) => this.setSyncColors(e.target.checked));
+    // "Colors" buttons of the colorbars (mapview.js keyHTML): the color editor
+    root.querySelector(".viewer-legends").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cb-edit]");
+      if (b) this.editColors(b.dataset.cbEdit, b);
+    });
     root.querySelector("#viewer-zoom-in").addEventListener("click", () => this.zoomBy(1));
     root.querySelector("#viewer-zoom-out").addEventListener("click", () => this.zoomBy(-1));
     this.initSwipe();
@@ -125,7 +135,7 @@ export class Viewer {
 
   /** Current state, for the URL: selections (slot.js) of A and B. */
   get state() {
-    return { a: this.slots.a.sel, b: this.compare ? this.slots.b.sel : null, mode: this.mode };
+    return { a: this.slots.a.sel, b: this.compare ? this.slots.b.sel : null, mode: this.mode, syncColors: this.syncColors };
   }
 
   select(k, id) {
@@ -140,8 +150,59 @@ export class Viewer {
   slotChanged(k) {
     this.pickers[k].set(this.slots[k].sel.id);
     this.timeControls[k].render();
+    // A new product on either side: synchronized colors are worked out again
+    const ids = `${this.slots.a.sel.id}|${this.slots.b.sel.id}|${this.compare}`;
+    if (ids !== this.syncedIds) {
+      this.syncedIds = ids;
+      if (this.colorsSynced()) this.resyncColors();
+    }
     this.update();
   }
+
+  // #region color-sync
+  /** Whether A and B can share colors (comparing two products of the same quantity whose ranges overlap). */
+  canSyncColors() {
+    const [a, b] = [this.slots.a.product, this.slots.b.product];
+    return this.compare && sameQuantity(a, b) && !!overlap(a, b);
+  }
+
+  colorsSynced() {
+    return this.syncColors && this.canSyncColors();
+  }
+
+  setSyncColors(on) {
+    this.syncColors = on;
+    this.root.querySelector("#sync-colors").checked = on;
+    if (this.colorsSynced()) this.resyncColors();
+    this.update();
+  }
+
+  /** A's colors for both, within the range both can show (e.g. 20-45 °C for Landsat and VIIRS LST). */
+  resyncColors() {
+    const { a, b } = this.slots;
+    const shared = sharedStyle(a.product, a.sel.c, b.product);
+    if (!shared) return;
+    a.setColors(shared);
+    b.setColors(shared);
+  }
+
+  /** Open the color editor for A or B ("a" / "b"), by its colorbar's button. */
+  editColors(k, anchor) {
+    const slot = this.slots[k];
+    if (!slot?.product) return;
+    const synced = this.colorsSynced();
+    openColorEditor(anchor, slot.product, slot.sel.c, {
+      note: synced ? "A and B change together (Sync colors)." : "",
+      onChange: (style) => {
+        if (!this.colorsSynced()) return slot.setColors(style);
+        const other = this.slots[k === "a" ? "b" : "a"];
+        const shared = sharedStyle(slot.product, style, other.product);
+        slot.setColors(shared);
+        other.setColors(shared);
+      },
+    });
+  }
+  // #endregion color-sync
 
   /** Previous / next image in the product's menu group. */
   step(k, d) {
@@ -157,11 +218,11 @@ export class Viewer {
   setCompare(on) {
     this.compare = on;
     this.root.querySelector("#compare-toggle").checked = on;
-    this.root.querySelector(".compare-controls").hidden = !on;
+    this.root.querySelectorAll(".compare-controls").forEach((el) => (el.hidden = !on));
     this.root.querySelector(".tag-a").hidden = !on;
     this.root.classList.toggle("comparing", on);
     if (on && !this.slots.b.sel.id && this.slots.a.sel.id) this.compareThroughTime();
-    this.update();
+    this.slotChanged("b");
   }
 
   // #region compare-through-time
@@ -196,7 +257,8 @@ export class Viewer {
       b.setAttribute("aria-checked", b.dataset.mode === mode);
       b.tabIndex = b.dataset.mode === mode ? 0 : -1;
     });
-    this.root.querySelector("#opacity-slider").hidden = mode !== "opacity";
+    // (invisible rather than gone, keeping its place: changing mode moves no other control)
+    this.root.querySelector("#opacity-slider").classList.toggle("off", mode !== "opacity");
     this.update();
   }
 
@@ -257,7 +319,7 @@ export class Viewer {
   }
 
   extra(k) {
-    return { time: this.slots[k].ctx() };
+    return { time: this.slots[k].ctx(), colors: this.slots[k].sel.c };
   }
 
   layers() {
@@ -298,7 +360,7 @@ export class Viewer {
         if (lens) layers.push(lens);
       }
     }
-    layers.push(...placeLayers("place", this.place.current));
+    layers.push(...placeLayers("place", this.place));
     return layers;
   }
   // #endregion compare-layers
@@ -340,20 +402,31 @@ export class Viewer {
       this.handle.setAttribute("aria-valuetext", `${pct}%: A to the left, B to the right`);
     }
     this.mapEl.classList.toggle("spy", this.compare && this.mode === "spy");
+    const sync = this.root.querySelector(".sync-colors");
+    const can = this.canSyncColors();
+    sync.classList.toggle("off", !can);
+    sync.querySelector("input").disabled = !can;
 
     // Titles and keys (HTML), only rebuilt when the selection changes.
     const ra = this.slots.a.product;
     const rb = this.compare ? this.slots.b.product : null;
     const ta = this.slots.a.timeLabel();
     const tb = rb ? this.slots.b.timeLabel() : "";
-    const key = JSON.stringify([ra?.id, ta, this.slots.a.sel.t, rb?.id, tb]);
+    const va = this.slots.a.versions();
+    const vb = rb ? this.slots.b.versions() : null;
+    const ca = this.slots.a.sel.c;
+    const cbs = rb ? this.slots.b.sel.c : null;
+    const key = JSON.stringify([ra?.id, ta, this.slots.a.sel.t, rb?.id, tb, va, vb, ca, cbs]);
     if (key !== this.titlesKey) {
       this.titlesKey = key;
       const tag = (t) => (rb ? `<span class="slot-tag tag-${t.toLowerCase()}">${t}</span>` : "");
       const times = { A: [ta, this.slots.a.sel.t, this.slots.a], B: [tb, this.slots.b.sel.t, this.slots.b] };
       const col = (p, t) =>
         p ? `<div class="title-block">${titleHTML(p, { tag: tag(t), time: times[t][0], t: times[t][1], native: times[t][2].nativeLabel() })}</div>` : "";
-      const keyCol = (p, t) => (p ? `<div class="key-block">${keyHTML(p, c, { tag: tag(t) })}</div>` : "");
+      const keyCol = (p, t) =>
+        p
+          ? `<div class="key-block">${keyHTML(p, c, { tag: tag(t), versions: t === "A" ? va : vb, colors: t === "A" ? ca : cbs, edit: t.toLowerCase() })}</div>`
+          : "";
       this.root.querySelector(".viewer-titles").innerHTML = col(ra, "A") + col(rb, "B");
       this.root.querySelector(".viewer-legends").innerHTML = keyCol(ra, "A") + keyCol(rb, "B");
     }

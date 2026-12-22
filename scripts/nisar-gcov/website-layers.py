@@ -33,7 +33,10 @@ vr = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(vr)
 
 DATASET = gr.DATASET
-SOURCE = "NISAR L2 GCOV provisional (NASA JPL / ISRO), ASF DAAC; via titiler-cmr (Development Seed / NASA VEDA)"
+# "{version}": the collections of the acquisitions drawn (V1, provisional), filled in by the website
+# Dawn-dusk sun-synchronous orbit: descending passes near 06:00, ascending near 18:00
+OVERPASS = "Dawn/dusk overpass (~06:00 descending, ~18:00 ascending local solar time)"
+SOURCE = "NISAR L2 GCOV {version} (NASA JPL / ISRO), ASF DAAC; via titiler-cmr (Development Seed / NASA VEDA)"
 EXPR = {"hh": "hh", "hv": "hv", "ratio": "hh - hv"}  # channel -> expression of the dB bands
 NATIVE = "10 m posting, L-band frequency A (20 MHz)"
 
@@ -52,7 +55,7 @@ def main():
     meta = dict(
         time=web.time_spec(
             "day",
-            web.avail_cmr(gr.COLLECTION_CONCEPT_ID),
+            web.avail_cmr(gr.COLLECTIONS, attributes=gr.POLARIZATION_FILTER),
             label="Acquisition date",
             window=web.window_spec(
                 90,
@@ -76,7 +79,7 @@ def main():
         channels = [web.channel(lo=vr.CHANNELS[c][1][0], hi=vr.CHANNELS[c][1][1], expr=EXPR[c]) for c in chans]
         products[product] = web.product(
             title=title,
-            subtitle=f"R, G, B = {combo} dB; RTC γ⁰ backscatter",
+            subtitle=f"{OVERPASS}; R, G, B = {combo} dB; RTC γ⁰ backscatter",
             native=NATIVE,
             source=SOURCE,
             layers=[web.layer("gcov", web.rgb(*channels))],
@@ -85,7 +88,7 @@ def main():
         label, (lo, hi) = vr.CHANNELS[name]
         products[name] = web.product(
             title=f"NISAR L-band SAR: {label} backscatter",
-            subtitle=f"{label} = 10 log10({name.upper() * 2}) (γ⁰, dB)",
+            subtitle=f"{OVERPASS}; {label} = 10 log10({name.upper() * 2}) (γ⁰, dB)",
             native=NATIVE,
             source=SOURCE,
             landmark_color="yellow",

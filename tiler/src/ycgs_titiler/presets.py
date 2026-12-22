@@ -95,6 +95,18 @@ class ZoomParams(_Model):
     params: Params
 
 
+def _zoom_params(zooms: list[ZoomParams], z: float | None) -> Params:
+    """The parameters of the first entry of `zooms` that covers zoom z (None: the last entry)."""
+    if not zooms:
+        return {}
+    if z is None:
+        return dict(zooms[-1].params)
+    for zp in zooms:
+        if zp.maxzoom is None or z <= zp.maxzoom + 1e-9:
+            return dict(zp.params)
+    return dict(zooms[-1].params)
+
+
 class Render(_Model):
     title: str
     description: str | None = None
@@ -104,6 +116,11 @@ class Render(_Model):
     maxzoom: int | None = None
     # The render compares two times (`datetime` and `datetime2`; dimension time only)
     two_times: bool = False
+    # Per-zoom parameters over the dataset's (`zooms`), e.g. a hillshade's z_exaggeration
+    zooms: list[ZoomParams] = Field(default_factory=list)
+
+    def zoom_params(self, z: float | None) -> Params:
+        return _zoom_params(self.zooms, z)
 
 
 # endregion render-model
@@ -127,6 +144,9 @@ class Dataset(_Model):
     # ingested or revised): its tiles are then kept a year in CloudFront
     # (YCGS_CACHECONTROL_SETTLED). None: never (provisional data).
     settled_after_days: float | None = 7
+    # Longest `datetime` interval (days) a client may ask for (window medians and means read every
+    # granule in it); None: YCGS_LIMIT_MAX_WINDOW_DAYS (limits.py).
+    max_window_days: float | None = None
     renders: dict[str, Render]
 
     @property
@@ -134,14 +154,7 @@ class Dataset(_Model):
         return BACKEND_PREFIX[self.backend]
 
     def zoom_params(self, z: float | None) -> Params:
-        if not self.zooms:
-            return {}
-        if z is None:
-            return dict(self.zooms[-1].params)
-        for zp in self.zooms:
-            if zp.maxzoom is None or z <= zp.maxzoom + 1e-9:
-                return dict(zp.params)
-        return dict(self.zooms[-1].params)
+        return _zoom_params(self.zooms, z)
 
     def time_for(self, render: Render) -> GranuleTime | DimensionTime | ScanTime | TemplateTime | StaticTime:
         return self.time.model_copy(update=render.time) if render.time else self.time

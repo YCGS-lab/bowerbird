@@ -18,29 +18,37 @@ aoi: [-73.05, 41.25, -72.79, 41.36]
 datasets:
   # region nisar
   nisar-gcov:
-    title: NISAR L2 GCOV, L-band SAR backscatter (provisional)
+    title: NISAR L2 GCOV, L-band SAR backscatter (V1 and provisional)
     description: >-
       RTC gamma0 covariance terms HHHH and HVHV, read from the ASF HDF5
-      granules by titiler-cmr. A date selects that day's granules (newest
+      granules by titiler-cmr. Two collections, in order of preference:
+      NISAR_L2_GCOV_V1 (from November 2025, current) and the earlier
+      NISAR_L2_GCOV_PROVISIONAL_V1 (to 21 October 2026); where both hold an
+      acquisition, V1's granule is read. Dual-polarization granules only
+      (HV in both frequencies). A date selects that day's granules (newest
       first). Renders follow the titiler-cmr-browser NISAR GCOV composites:
       HH = 10 log10(b1) [-20, 0] dB, HV = 10 log10(b2) [-30, 5] dB,
       HH/HV = 10 log10(b1/b2) [2, 18] dB.
     attribution: NISAR (NASA JPL / ISRO), ASF DAAC
+    max_window_days: 90  # the website's longest NISAR window (products.yaml window.max_days)
     deployment: nasa
     backend: cmr-xarray
     params:
-      collection_concept_id: C2854338529-ASF
+      # V1, then provisional (granules.py: one search, V1 kept for the same acquisition)
+      collection_concept_id: C3622241360-ASF,C2854338529-ASF
       variables: [HHHH, HVHV]
       sort_key: -start_date
+      # single-pol (HH only) granules have no HVHV
+      attribute: ["string,FREQUENCY_A_POLARIZATION,HV", "string,FREQUENCY_B_POLARIZATION,HV"]
     zooms:
       # Frequency B (coarser posting) for overviews, frequency A (10 m) up close.
       - maxzoom: 9
         params: {group: /science/LSAR/GCOV/grids/frequencyB}
       - params: {group: /science/LSAR/GCOV/grids/frequencyA}
-    time: {kind: granule, align: day, default: "2026-07-17"}
+    time: {kind: granule, align: day, default: "2026-12-03"}
     minzoom: 6
     maxzoom: 16
-    settled_after_days: null  # provisional: granules may be reprocessed
+    settled_after_days: null  # granules may be reprocessed (V1 has _002 products)
     renders:
       balanced:
         title: Balanced dual-pol RGB (HH, HV, HH/HV)
@@ -331,8 +339,33 @@ datasets:
     maxzoom: 14
     renders:
       elevation:
-        title: Elevation (m)
-        params: {rescale: "0,400", colormap_name: terrain}
+        title: Elevation (m), terrain colors over -500 to 1500 m (sea level at a quarter of the ramp)
+        params: {rescale: "-500,1500", colormap_name: terrain}
+      hillshade:
+        title: Hillshade (sun from the northwest, 45 degrees up), 0-255
+        description: >-
+          titiler's hillshade algorithm. Its slopes are per pixel, so the
+          vertical scale is set per tile zoom: z_exaggeration = 2 / (meters
+          per pixel of a 512-pixel tile at the zoom), twice the true relief.
+          256-pixel tiles come out flatter and /bbox requests steeper than
+          512-pixel tiles at the same resolution (zooms follow the tile z).
+        params: {algorithm: hillshade, buffer: 3, rescale: "60,255"}
+        zooms:
+          - maxzoom: 7
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.003271}'}
+          - maxzoom: 8
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.006541}'}
+          - maxzoom: 9
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.013083}'}
+          - maxzoom: 10
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.026165}'}
+          - maxzoom: 11
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.052331}'}
+          - maxzoom: 12
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.104661}'}
+          - maxzoom: 13
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.209323}'}
+          - params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.418645}'}
       raw:
         title: Elevation (m, int16; use .tif or .npy)
   # endregion aster

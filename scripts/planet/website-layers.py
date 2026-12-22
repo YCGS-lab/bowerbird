@@ -39,7 +39,7 @@ def main():
     products = {
         "truecolor": web.product(
             title="Planet monthly basemap, true color",
-            subtitle="Monthly mosaic (PlanetScope); basemap RGB shown as is",
+            subtitle="Morning overpasses (~09:30–11:30 local solar time); monthly mosaic (PlanetScope); basemap RGB shown as is",
             native=f"{native_merc:.2f} m Web Mercator grid (~{native_merc / web.EXTENT_VIEW.merc_scale:.1f} m on the ground at New Haven)",
             source=SOURCE,
             layers=[web.layer("rgb", web.identity())],

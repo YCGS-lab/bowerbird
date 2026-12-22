@@ -145,6 +145,9 @@ reads them at full resolution: the HDF5 files have no overviews. The fix,
 not made here, is more `lambda_memory` for nasa, a higher NISAR `minzoom`,
 or reading less per tile. noaa peaked at 0.5 GB and ecmwf at 1.0 GB.
 
+Since 0.9.0 nasa has 5120 MB by default: at 3008 MB both the dev and the
+production tilers were running out of memory several times a week.
+
 ## arm64
 
 Lambda runs these functions on arm64, but QEMU couldn't be set up in the
