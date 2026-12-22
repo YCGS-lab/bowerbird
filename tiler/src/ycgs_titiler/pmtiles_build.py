@@ -513,6 +513,7 @@ async def amain() -> None:
                 tiles = [t for t in tiles if t[0] < p.max_zoom]
             jobs.append((pid, None, None, Path(a.out_dir) / pid / f"{stamp}.{a.format}.pmtiles", a.datetime, tiles))
 
+    failed = []  # jobs where every tile errored (e.g. missing credentials): the Batch job must fail, not succeed empty
     for pid, bbox, zr, out, when, *tiles in ([*j, None] if len(j) == 5 else j for j in jobs):
         rep = await build(pid, bbox, zr, out, a.format, when, a.landsat_source, a.concurrency,
                           tiles=tiles[0] if tiles else None)
@@ -527,12 +528,16 @@ async def amain() -> None:
         if not rep.tiles_written:
             out.unlink(missing_ok=True)
             print("    no tiles: no archive", flush=True)
+            if rep.errors:
+                failed.append(out.name)
         if a.upload:
             dest = upload_prefix(pid, a.upload)
             if out.exists():
                 _upload(out, dest + out.name)
                 print(f"    -> {dest}{out.name}", flush=True)
             _upload(metrics, dest + metrics.name)
+    if failed:
+        sys.exit(f"every tile failed: {', '.join(failed)}")
 
 
 def main() -> None:

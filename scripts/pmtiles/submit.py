@@ -44,7 +44,14 @@ from ycgs_titiler.ogc import products as P
 
 # Where each product's data is read: Landsat from the USGS requester-pays bucket and NASA Earthdata in us-west-2
 # (nasa), ERA5 in eu-central-1 (ecmwf), the rest (NOAA, CHIRPS, Planetary Computer, Esri) from us-east-1 (noaa).
+# Datasets not listed build in their products' deployment (products.yaml), which holds their credentials
+# (Earthdata in nasa: a NASA dataset built elsewhere renders nothing).
 DATA_REGION = {"landsat": "nasa", "nisar": "nasa", "smap": "nasa", "viirs": "nasa", "era5": "ecmwf"}
+
+
+def data_region(pid: str) -> str:
+    p = P.get(pid)
+    return DATA_REGION.get(p.dataset, p.deployment)
 CONFIG: Path
 JOBS: Path
 BUILD: str | None = None  # the build being submitted (start_build)
@@ -186,14 +193,12 @@ def main() -> None:
     if a.cmd == "sample":
         pids = sample_products() if a.products == "all" else a.products.split(",")
         for pid in pids:
-            p = P.get(pid)
-            dep = DATA_REGION.get(p.dataset, "noaa")
+            dep = data_region(pid)
             cmd = ["sample", "--products", pid, "--out-dir", "/tmp/out", "--upload", upload_to(pid, build), "--format", a.format,
                    "--landsat-source", "aws", "--concurrency", str(a.concurrency)]
             submit(f"sample-{pid}-{a.format}", dep, cmd, a.vcpus, a.memory)
     elif a.cmd == "build":
-        p = P.get(a.product)
-        dep = DATA_REGION.get(p.dataset, "noaa")
+        dep = data_region(a.product)
         out = f"/tmp/out/{a.name}.{a.format}.pmtiles"
         cmd = ["build", "--product", a.product, "--bbox", a.bbox, "--zooms", a.zooms, "--out", out, "--format", a.format,
                "--upload", upload_to(a.product, build), "--landsat-source", "aws", "--concurrency", str(a.concurrency)]
@@ -217,7 +222,7 @@ def main() -> None:
                 cmd = ["sites", "--product", pid, "--plan", json.dumps(entries), "--out-dir", "/tmp/out",
                        "--upload", upload_to(pid, build), "--format", a.format, "--landsat-source", "aws",
                        "--concurrency", str(a.concurrency)]
-                submit(f"sites-{pid}-{a.format}", DATA_REGION.get(P.get(pid).dataset, "noaa"), cmd, a.vcpus,
+                submit(f"sites-{pid}-{a.format}", data_region(pid), cmd, a.vcpus,
                        a.memory)
         print(f"{'total':20s} {total[0]:18d} tiles  ~${total[1]:5.2f} to build, ~{total[2]:5.2f} GB "
               f"(~${total[2] * S3_GB_MONTH:.2f}/month in S3); 3 months: ~${total[1] + 3 * total[2] * S3_GB_MONTH:.2f}")
