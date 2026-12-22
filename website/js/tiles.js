@@ -64,7 +64,9 @@ export function tileUrl(product, ctx) {
 async function fetchTile(url, signal) {
   let res = await fetch(url, { signal });
   if (res.status >= 500 && !signal?.aborted) {
-    // a cold start or a busy provider: one retry after a pause
+    // a cold start or a busy provider: one retry after a pause (the error's body is dropped, so
+    // the first request ends)
+    res.body?.cancel().catch(() => {});
     await new Promise((r) => setTimeout(r, 1000 + Math.random() * 1000));
     res = await fetch(url, { signal });
   }
