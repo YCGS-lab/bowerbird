@@ -68,6 +68,18 @@ def test_proxy_returns_the_upstream_bytes(client, monkeypatch):
     assert seen and "Ortho_2023" in seen[0]
 
 
+@pytest.mark.parametrize("ctype,body", [
+    ("text/plain;charset=utf-8", b'{"error":{"code":400,"message":"Unable to complete operation."}}'),  # Esri
+    ("application/vnd.ogc.se_xml", b"<ServiceExceptionReport/>"),  # GIBS WMS
+])
+def test_proxy_never_caches_an_error_sent_as_200(client, monkeypatch, ctype, body):
+    monkeypatch.setattr(R, "_client", httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda req: httpx.Response(200, content=body, headers={"content-type": ctype}))))
+    r = client.get("/xyz/ct-ortho-truecolor/16/19490/24506.png?upstream=proxy")
+    assert r.status_code == 502 and r.headers["cache-control"] == "no-store"
+    assert "not an image" in r.json()["detail"]
+
+
 def test_pc_tile_without_scenes_is_empty(client, monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/register"):

@@ -111,7 +111,7 @@ def create_app() -> FastAPI:
 
     @app.get("/healthz", include_in_schema=False)
     def healthz():
-        return {"ok": True, "role": "router", "region": os.environ.get("AWS_REGION"), "tiler": TILER}
+        return {"ok": True, "role": "router", "region": os.environ.get("AWS_REGION")}
 
     @app.exception_handler(P.ProductError)
     async def product_error(request, exc: P.ProductError):

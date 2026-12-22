@@ -94,3 +94,10 @@ def test_router_checks_the_origin_secret(monkeypatch):
     monkeypatch.delenv("YCGS_ORIGIN_VERIFY")
     monkeypatch.delenv("YCGS_CORS_ORIGINS")
     importlib.reload(rh)
+
+
+def test_healthz_names_no_function(router):
+    c, _ = router
+    body = c.get("/healthz").json()
+    assert body["role"] == "router" and "tiler" not in body
+    assert "arn:" not in json.dumps(body)

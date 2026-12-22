@@ -310,9 +310,16 @@ class OGCMiddleware:
             # Planetary Computer's mosaic has no scene under this tile: empty, as the tiler answers
             await _respond(send, 204, {"cache-control": CACHE_EMPTY, "x-ycgs-provider": "pc"})
             return
+        ctype = r.headers.get("content-type", "application/octet-stream")
+        if r.status_code == 200 and not ctype.startswith("image/"):
+            # Esri ImageServer and GIBS WMS report errors as HTTP 200 with a JSON or XML
+            # body: never pass one on as a tile (CloudFront would keep it for a year).
+            logger.warning("%s: 200 with %s instead of an image: %s", target.provider, ctype, r.content[:200])
+            await _error(send, 502, f"{target.provider}: the provider returned {ctype.split(';')[0]}, not an image")
+            return
         ok = r.status_code == 200
         headers = {
-            "content-type": r.headers.get("content-type", "application/octet-stream"),
+            "content-type": ctype,
             "cache-control": CACHE_OK if ok else "no-store",
             "x-ycgs-provider": target.provider,
         }
