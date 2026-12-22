@@ -134,6 +134,8 @@ export default withMermaid(
             { text: "Benchmark results (2026-10-10)", link: "/benchmarks/2026-10-10" },
             { text: "Benchmark results: v0.7 vs v0.8", link: "/benchmarks/2026-11-04" },
             { text: "Benchmark results: one API", link: "/benchmarks/2026-12-02" },
+            { text: "Benchmark results: random places", link: "/benchmarks/2026-12-16" },
+            { text: "Benchmark results: before 0.9.0", link: "/benchmarks/2026-12-22" },
           ],
         },
       ],
