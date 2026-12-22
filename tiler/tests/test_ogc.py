@@ -29,7 +29,7 @@ def test_collections_list_every_product(client):
     r = client.get("/collections")
     assert r.status_code == 200
     ids = {c["id"] for c in r.json()["collections"]}
-    assert len(ids) == 30
+    assert len(ids) == 32
     assert {"landsat-truecolor", "naip-cir", "3dep-hillshade", "era5-t2m", "viirs-nightlights"} <= ids
     c = client.get("/collections/smap-rootzone").json()
     assert c["deployment"] == "nasa" and c["providers"] == ["tiler", "gibs"] and c["tileSize"] == 512

@@ -131,7 +131,8 @@ def resolve(cat: Catalog, ds_id: str, render_name: str, rest: str, query: dict[s
     """Backend path and parameters for a preset data request (blocking: may list S3)."""
     ds, render = lookup(cat, ds_id, render_name)
     assert render is not None
-    params: dict[str, Any] = {**ds.params, **ds.zoom_params(request_zoom(rest, query)), **render.params}
+    z = request_zoom(rest, query)
+    params: dict[str, Any] = {**ds.params, **ds.zoom_params(z), **render.params, **render.zoom_params(z)}
 
     # Time -> backend parameters
     spec = ds.time_for(render)

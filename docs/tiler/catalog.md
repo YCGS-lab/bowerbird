@@ -55,7 +55,9 @@ difference renders.
 <<< @/../tiler/src/ycgs_titiler/presets.py#dataset-model [presets.py#dataset-model]
 :::
 
-The dataset model adds `zooms` (parameters chosen by zoom level), the
+Both renders and datasets take `zooms`: parameters chosen by zoom level
+(NISAR's frequency group, ASTER's hillshade `z_exaggeration`), the render's
+over the dataset's. The dataset model adds the
 backend `prefix`, and `time_for(render)`: the dataset's time spec with the
 render's overrides applied. `settled_after_days` (default 7) is how long
 after a time's data ends it stops changing; tiles for settled times are

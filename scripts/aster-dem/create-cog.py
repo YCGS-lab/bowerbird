@@ -66,7 +66,7 @@ def main():
             layers=[web.layer("dem", web.colormap("gray", Normalize(0, 1), band="hillshade"))],
         ),
     }
-    web.write_spec(DATASET, sources, products)
+    web.write_spec(f"{DATASET}-prebuilt", sources, products)  # website-layers.py writes the live one
 
 
 if __name__ == "__main__":

@@ -83,6 +83,8 @@ TREE = [
         "Elevation",
         item("3dep", "elevation", "Bare-earth elevation: USGS 3DEP (~1 m)", "USGS 3DEP elevation"),
         item("3dep", "hillshade", "Hillshade: USGS 3DEP (~1 m)", "USGS 3DEP hillshade"),
+        item("aster-dem", "elevation", "Elevation: ASTER GDEM v3 (30 m, global)", "ASTER GDEM v3 elevation"),
+        item("aster-dem", "hillshade", "Hillshade: ASTER GDEM v3 (30 m, global)", "ASTER GDEM v3 hillshade"),
     ),
     group(
         "Radar: NISAR L-band SAR (slow: ~5-10 s per tile)",
@@ -148,6 +150,7 @@ LINKS = {
     "ct-lidar": dict(info="https://maps.cteco.uconn.edu/data/lidar/", data="https://maps.cteco.uconn.edu/download/"),
     "3dep": dict(info="https://www.usgs.gov/3d-elevation-program", data="https://apps.nationalmap.gov/downloader/"),
     # Earthdata Search: the collection, with Greater New Haven drawn as the search box
+    "aster-dem": dict(info="https://www.earthdata.nasa.gov/data/catalog/lpcloud-astgtm-003", data=EARTHDATA_SEARCH.format("C1711961296-LPCLOUD")),
     "viirs-lst": dict(info="https://www.earthdata.nasa.gov/data/catalog/lpcloud-vnp21a1d-002", data=EARTHDATA_SEARCH.format("C2545314555-LPCLOUD")),
     "goes-lst": dict(info="https://www.star.nesdis.noaa.gov/goesr/product_land_lst.php", data="https://noaa-goes19.s3.amazonaws.com/index.html#ABI-L2-LSTC/"),
     "era5-land": dict(info="https://www.ecmwf.int/en/era5-land", data="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land?tab=download"),
@@ -184,6 +187,8 @@ COLLECTIONS = {
     "era5-land/t2m": "era5-t2m",
     "3dep/elevation": "3dep-elevation",
     "3dep/hillshade": "3dep-hillshade",
+    "aster-dem/elevation": "aster-elevation",
+    "aster-dem/hillshade": "aster-hillshade",
     **{f"nisar-gcov/{k}": f"nisar-{k}" for k in ("balanced", "vegetation", "urban", "water", "hh", "hv")},
     "smap/sm_rootzone": "smap-rootzone",
     "chirps/precip": "chirps-precip",

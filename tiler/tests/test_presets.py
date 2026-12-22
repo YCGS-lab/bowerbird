@@ -74,6 +74,29 @@ def test_nisar_high_zoom_and_date():
     assert p["expression"] == ["10*log10(b2);10*log10(b1);10*log10(b1/b2)"]
 
 
+# region render-zooms
+def test_aster_hillshade_scales_relief_per_zoom():
+    """titiler's hillshade slopes are per pixel: the render's `zooms` set z_exaggeration per tile zoom."""
+    import json
+
+    ex = {}
+    for z, xy in ((8, "76/95"), (11, "609/765"), (14, "4872/6122")):
+        p = q(resolve(CAT, "aster-gdem", "hillshade", f"tiles/WebMercatorQuad/{z}/{xy}.png", {}))
+        assert p["algorithm"] == ["hillshade"] and p["buffer"] == ["3"]
+        assert p["collection_concept_id"] == ["C1711961296-LPCLOUD"]  # the dataset's params stay
+        a = json.loads(p["algorithm_params"][0])
+        assert a["buffer"] == 3 and a["azimuth"] == 315
+        ex[z] = a["z_exaggeration"]
+    # 2 / (meters per pixel of a 512-pixel tile): doubles with each zoom
+    assert ex[11] == pytest.approx(2 * 2**11 / 78271.517, rel=1e-4)
+    assert ex[11] / ex[8] == pytest.approx(8, rel=1e-3) and ex[14] / ex[11] == pytest.approx(8, rel=1e-3)
+    # renders without zooms are unchanged
+    assert "algorithm" not in q(resolve(CAT, "aster-gdem", "elevation", "tiles/WebMercatorQuad/11/609/765.png", {}))
+
+
+# endregion render-zooms
+
+
 def test_retina_tiles_count_as_one_zoom_higher():
     assert request_zoom("tiles/WebMercatorQuad/9/1/1@2x.png", {}) == 10
     r = resolve(CAT, "nisar-gcov", "hh", "tiles/WebMercatorQuad/9/152/191@2x.png", {})

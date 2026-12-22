@@ -96,6 +96,8 @@ MEASURED = {
     "nisar-balanced": (0.021 / 150, 558), "nisar-hh": (0.014 / 150, 194), "nisar-hv": (0.014 / 150, 189),
     "nisar-urban": (0.021 / 150, 559), "nisar-vegetation": (0.021 / 150, 558), "nisar-water": (0.022 / 150, 559),
     "smap-rootzone": (0.003 / 48, 44), "viirs-lst": (0.015 / 63, 82), "viirs-nightlights": (0.008 / 108, 37),
+    # Not measured yet: as 3DEP (titiler-cmr over COGs, a few granules per tile)
+    "aster-elevation": (0.003 / 140, 137), "aster-hillshade": (0.003 / 140, 88),
 }
 S3_GB_MONTH = 0.023
 

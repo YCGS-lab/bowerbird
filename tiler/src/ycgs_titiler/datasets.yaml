@@ -339,8 +339,33 @@ datasets:
     maxzoom: 14
     renders:
       elevation:
-        title: Elevation (m)
-        params: {rescale: "0,400", colormap_name: terrain}
+        title: Elevation (m), terrain colors over -100 to 300 m (sea level at a quarter of the ramp)
+        params: {rescale: "-100,300", colormap_name: terrain}
+      hillshade:
+        title: Hillshade (sun from the northwest, 45 degrees up), 0-255
+        description: >-
+          titiler's hillshade algorithm. Its slopes are per pixel, so the
+          vertical scale is set per tile zoom: z_exaggeration = 2 / (meters
+          per pixel of a 512-pixel tile at the zoom), twice the true relief.
+          256-pixel tiles come out flatter and /bbox requests steeper than
+          512-pixel tiles at the same resolution (zooms follow the tile z).
+        params: {algorithm: hillshade, buffer: 3, rescale: "60,255"}
+        zooms:
+          - maxzoom: 7
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.003271}'}
+          - maxzoom: 8
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.006541}'}
+          - maxzoom: 9
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.013083}'}
+          - maxzoom: 10
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.026165}'}
+          - maxzoom: 11
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.052331}'}
+          - maxzoom: 12
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.104661}'}
+          - maxzoom: 13
+            params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.209323}'}
+          - params: {algorithm_params: '{"azimuth": 315, "angle_altitude": 45, "buffer": 3, "z_exaggeration": 0.418645}'}
       raw:
         title: Elevation (m, int16; use .tif or .npy)
   # endregion aster
