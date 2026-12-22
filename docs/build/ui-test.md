@@ -37,6 +37,7 @@ allows) works even when another server holds `[::1]:8000`.
 | Section | What it does |
 |---|---|
 | `home` | the default page: Landsat true color over New Haven; ◀ previous timestep four times |
+| `old-links` | links from v0.8.2 naming removed images (viewer A and B, grid, animation) or the ICESat-2 tab: a dialog lists them and each of their slots shows Landsat true color |
 | `edge` | a 1920 px wide window, max cloud cover 100%, New Haven and zoomed out once and twice: every Landsat date listed since 1 Jun 2026 must have scenes over more than 2% of the view (5%: a warning), from the scenes' footprints |
 | `cloud` | 18 Sep 2026, then max cloud cover 10%: the "not available" message must name the cloud cover; 1 Aug 2026 at 55% draws |
 | `pan` | from 1 Aug 2026 (55%), six drags to the northeast, then three zoom-outs, each settled and checked |

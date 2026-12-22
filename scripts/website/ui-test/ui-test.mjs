@@ -667,6 +667,36 @@ section("home", async (sec) => {
   });
 });
 
+// Links from v0.8.2 that name images (or a tab) this version no longer has: a dialog lists them,
+// and each slot they held shows Landsat true color instead.
+section("old-links", async (sec) => {
+  const cases = [
+    ["viewer a and b", "a=prism/tmean&b=landsat-pan/pan", ["a", "b"]],
+    ["grid", "tab=grid&g=icesat2/canopy_height|landsat/cir|ct-impervious-2023/classes", ["g0", "g2"]],
+    ["animation", "tab=animation&anim=smap-prebuilt/sm_rootzone", ["anim"]],
+    ["ICESat-2 tab", "tab=icesat2", []],
+  ];
+  for (const [name, hash, slots] of cases)
+    await sec.step(`old link: ${name}`, async () => {
+      await sec.open(hash);
+      await sec.idle();
+      const st = await sec.page.evaluate(() => {
+        const d = document.getElementById("unavailable-dialog");
+        const { viewer, grid, animation } = window.app;
+        const ids = { a: viewer.slots.a.sel.id, b: viewer.slots.b.sel.id, anim: animation.slot.sel.id };
+        grid.slots.forEach((g, i) => (ids[`g${i}`] = g.ts.sel.id));
+        return { open: d.open, items: [...d.querySelectorAll("li")].map((li) => li.textContent), ids };
+      });
+      if (!st.open) sec.note("FAIL", "no dialog");
+      else if (st.items.length !== Math.max(slots.length, 1)) sec.note("FAIL", `dialog lists ${st.items.join("; ")}`);
+      const wrong = slots.filter((k) => st.ids[k] !== "landsat/truecolor");
+      if (wrong.length) sec.note("FAIL", `not Landsat true color: ${wrong.map((k) => `${k}=${st.ids[k]}`).join(", ")}`);
+      if (st.open && !wrong.length) sec.note("PASS", st.items.join("; "));
+      await sec.shot(`old-${name.replace(/\W+/g, "_")}`, "body");
+      await sec.page.click("#unavailable-dialog button[type=submit]").catch(() => {});
+    });
+});
+
 // A wide map: a date whose scenes only touch the view's edge looks empty (reported: Landsat
 // 29 Oct and 25 Jul 2026 over New Haven, zoomed out a little). For each view, every date listed
 // since 1 Jun 2026 (max cloud cover 100%) is checked: the share of the view its largest scene

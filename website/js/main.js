@@ -73,29 +73,37 @@ async function main() {
 
   // #region url-restore
   // ----- restore state from the URL -----------------------------------
-  const a = decodeSel(catalog, params.get("a"));
+  // An image the link names that this site no longer has (older links) becomes the
+  // default image, and a dialog lists what was dropped.
+  const gone = [];
+  const restoreSel = (str) => {
+    const s = decodeSel(catalog, str);
+    if (!str || s.id) return s;
+    gone.push(str.split(";")[0].split("@")[0]);
+    return decodeSel(catalog, defaultImage(catalog));
+  };
+  const a = restoreSel(params.get("a"));
   if (!a.id) Object.assign(a, decodeSel(catalog, defaultImage(catalog)));
   viewer.setSel("a", a);
   if (params.get("mode")) viewer.setMode(params.get("mode"));
   if (params.get("cs") === "0") viewer.setSyncColors(false);
   if (params.get("b")) {
-    viewer.setSel("b", decodeSel(catalog, params.get("b")));
+    viewer.setSel("b", restoreSel(params.get("b")));
     viewer.setCompare(true);
   }
   if (params.get("g") !== null) {
     grid.restore({
       cols: +params.get("cols") || 2,
-      slots: params
-        .get("g")
-        .split("|")
-        .map((s) => decodeSel(catalog, s)),
+      slots: params.get("g").split("|").map(restoreSel),
     });
   }
   if (params.get("anim")) {
     // "<id>[;cm=...;cr=...]": the image and its colors (slot.js encodeSel)
-    const as = decodeSel(catalog, params.get("anim"));
+    const as = restoreSel(params.get("anim"));
     animation.restore(as.id, params.get("from"), params.get("to"), as.c);
   }
+  if (params.get("tab") && !TABS.includes(params.get("tab"))) gone.push(`tab:${params.get("tab")}`);
+  if (gone.length) showUnavailable(gone, catalog);
   // #endregion url-restore
 
   // ----- tabs -----------------------------------------------------------
@@ -240,6 +248,39 @@ async function main() {
 function defaultImage(catalog) {
   return catalog.get("landsat/truecolor") ? "landsat/truecolor" : catalog.order[0];
 }
+
+// #region unavailable
+// Images and tabs of earlier versions (v0.8.2's menu) that links may still name.
+const REMOVED = {
+  "tab:icesat2": "the ICESat-2 tab (photon profiles)",
+  "icesat2/canopy_height": "ICESat-2 canopy height (pre-built)",
+  "icesat2/canopy_height_allyears": "ICESat-2 canopy height, 2019-2026 (pre-built)",
+  "icesat2/tracks": "ICESat-2 profile lines (pre-built)",
+  "ct-impervious-2023/classes": "Connecticut impervious surfaces 2023, classes",
+  "ct-impervious-2023/impervious": "Connecticut impervious surfaces 2023",
+  "landsat-pan/pan": "Landsat 8 panchromatic (pre-built)",
+  "prism/tmean": "PRISM air temperature (pre-built)",
+  "viirs-lst-prebuilt/lst": "VIIRS land surface temperature, pre-built (the live one is under Temperature)",
+  "goes-lst-prebuilt/lst": "GOES-19 land surface temperature, pre-built (the live one is under Temperature)",
+  "smap-prebuilt/sm_rootzone": "SMAP soil moisture, pre-built (the live one is under Water)",
+  "chirps-prebuilt/precip": "CHIRPS precipitation, pre-built (the live one is under Water)",
+  "viirs-nightlights-prebuilt/radiance": "VIIRS night lights, pre-built (the live one is under Night lights)",
+};
+
+/** Tell the user which images (or tabs) of the link this site no longer has, and what is shown instead. */
+function showUnavailable(gone, catalog) {
+  const dialog = document.getElementById("unavailable-dialog");
+  const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+  const items = [...new Set(gone)].map((id) => `<li>${esc(REMOVED[id] ?? id.replace(/^tab:/, "the tab "))}</li>`);
+  dialog.querySelector(".unavailable-list").innerHTML = items.join("");
+  const def = catalog.get(defaultImage(catalog));
+  const images = gone.some((id) => !id.startsWith("tab:"));
+  dialog.querySelector(".unavailable-instead").textContent = images
+    ? `Showing ${def?.menu_title ?? def?.title ?? "the default image"} in their place.`
+    : "Showing the Viewer instead.";
+  dialog.showModal();
+}
+// #endregion unavailable
 
 function fatal(message, hint) {
   document.querySelector("main").innerHTML = `<div class="fatal"><p>${message}</p><p>${hint}</p></div>`;

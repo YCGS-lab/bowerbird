@@ -253,6 +253,15 @@
       <form method="dialog" class="cred-actions"><button type="submit" class="btn primary">Close</button></form>
     </dialog>
 
+    <!-- Images a link names that this site no longer has (main.js showUnavailable) -->
+    <dialog id="unavailable-dialog" class="credentials-dialog" aria-labelledby="unavailable-title">
+      <h2 id="unavailable-title">No longer available</h2>
+      <p class="cred-intro">This link names images (or a tab) that this site no longer has:</p>
+      <ul class="cred-intro unavailable-list"></ul>
+      <p class="cred-intro unavailable-instead"></p>
+      <form method="dialog" class="cred-actions"><button type="submit" class="btn primary">Close</button></form>
+    </dialog>
+
     <!-- API keys for locked datasets (kept in this browser only) -->
     <dialog id="credentials-dialog" class="credentials-dialog" aria-labelledby="credentials-title">
       <form method="dialog">

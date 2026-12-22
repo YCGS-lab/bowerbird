@@ -219,9 +219,12 @@ which provider serves a product.
 - **The tile API.** `env.json` is `{"services": {"api": "<url>"}}`, written
   by `terraform/complete` with the deployed API's URL. Without it, every
   product is grayed out with a ☁ icon and the reason as a tooltip.
+  On a local server (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`),
   `?service.api=<url>` in the page URL sets it, for testing against a local
   or test deployment, e.g. `?service.api=http://localhost:8100` with
   `tiler/serve-local.sh` ([running the tiler](/tiler/operations#locally)).
+  Deployed sites ignore `?service.*`: a link could otherwise send a stored
+  Planet key to any host.
 - **Credentials.** The 🔑 Credentials button opens a dialog for the Planet
   key. It stays in the browser (sessionStorage, or localStorage with
   "Remember") and is sent to Planet's Basemaps API (the month list) and,
