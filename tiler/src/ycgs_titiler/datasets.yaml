@@ -339,8 +339,8 @@ datasets:
     maxzoom: 14
     renders:
       elevation:
-        title: Elevation (m), terrain colors over -100 to 300 m (sea level at a quarter of the ramp)
-        params: {rescale: "-100,300", colormap_name: terrain}
+        title: Elevation (m), terrain colors over -500 to 1500 m (sea level at a quarter of the ramp)
+        params: {rescale: "-500,1500", colormap_name: terrain}
       hillshade:
         title: Hillshade (sun from the northwest, 45 degrees up), 0-255
         description: >-

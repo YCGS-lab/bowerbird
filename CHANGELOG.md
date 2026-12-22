@@ -11,7 +11,7 @@ bucket's old `image-data/`).
 - Pre-production round:
   - **ASTER GDEM v3** is back, global and live (Elevation → ASTER GDEM v3): the API's
     `aster-elevation` and `aster-hillshade` collections, rendered next to the data
-    (titiler's terrain colors over −100 to 300 m; hillshade with a per-zoom vertical scale,
+    (titiler's terrain colors over −500 to 1500 m; hillshade with a per-zoom vertical scale,
     preset renders take `zooms` now). Links to `aster-dem/*` keep working.
   - **Request limits** on the public API, adjustable per stack (`tiler_limits`, env
     `YCGS_LIMIT_*`): tile indices and zooms (tiles more than one zoom below or two above a
@@ -35,6 +35,9 @@ bucket's old `image-data/`).
   - Links naming images that were removed (pre-built snapshots, ICESat-2, PRISM, CT
     impervious, Landsat panchromatic) open a "No longer available" notice and show Landsat
     true color in those slots.
+  - The nasa tiler has 5120 MB by default (was 3008): NISAR mosaics peak at ~4.3 GB and
+    ran it out of memory. The cost guard's ceiling rises with it, from ~$17/h to ~$23/h.
+  - Landsat starts at zoom 8 (was 7), where Planetary Computer's mosaics start.
   - `just deploy` leaves `website/image-data/` out (85 MB the site no longer reads).
   - README rewritten for the single API; the docs moved with the repository to
     <https://ycgs-lab.github.io/bowerbird/>.

@@ -52,7 +52,8 @@ Haven COG, `aster-dem-prebuilt`), `website-layers.py` (the website).
 The website shows the tile API's `aster-elevation` and `aster-hillshade`
 collections, global, rendered by the tiler's `aster-gdem` preset next to
 the data in us-west-2. Elevation is titiler's `terrain` colormap over
-−100 to 300 m, so sea level falls where the ramp turns from blue to green
+−500 to 1500 m, so sea level falls where the ramp turns from blue to green
+(a quarter of the way up) and mountains reach the browns and whites
 and the colorbar is the one the API draws (the website can restyle it).
 The hillshade is titiler's `hillshade` algorithm. Its slopes are per
 pixel, not per meter, so the render's `zooms` set `z_exaggeration` for

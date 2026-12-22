@@ -100,13 +100,16 @@ function instrument() {
       };
     },
   });
-  /** For viewer A's dates from `since` listed in view: the share of the view its largest scene covers (footprints, lon / lat). */
+  /**
+   * For viewer A's dates from `since` listed in view: the share of the view its largest scene covers
+   * (footprints, lon / lat), and the share of the view's middle 90% (time.js insetBox, 5% off each
+   * side), which is what the site lists dates by.
+   */
   window.__sceneShares = (since) => {
     const v = window.app.viewer;
     const s = v.slots.a;
-    const [w, so, e, n] = v.bounds;
-    const area = (e - w) * (n - so);
-    const clipArea = (ring) => {
+    const [W, S, E, N] = v.bounds;
+    const clipArea = (ring, [w, so, e, n]) => {
       let pts = ring;
       for (const [inside, cut] of [
         [(q) => q[0] >= w, (a, c) => [w, a[1] + ((c[1] - a[1]) * (w - a[0])) / (c[0] - a[0])]],
@@ -129,11 +132,17 @@ function instrument() {
       for (let i = 0; i < pts.length; i++) A += pts[i][0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * pts[i][1];
       return Math.abs(A) / 2;
     };
+    const dx = (E - W) * 0.05;
+    const dy = (N - S) * 0.05;
+    const view = [W, S, E, N];
+    const middle = [W + dx, S + dy, E - dx, N - dy];
+    const share = (rings, box) =>
+      rings.length ? Math.max(...rings.map((r) => clipArea(r, box))) / ((box[2] - box[0]) * (box[3] - box[1])) : 1;
     return (s.steps?.keys ?? [])
       .filter((k) => k >= since)
       .map((t) => {
         const rings = (s.steps.get(t)?.items ?? []).flatMap((i) => i.footprint ?? []);
-        return { t, share: rings.length ? Math.max(...rings.map(clipArea)) / area : 1 };
+        return { t, share: share(rings, view), middle: share(rings, middle) };
       });
   };
 }
@@ -711,11 +720,13 @@ section(
         if (zoomOut) await sec.page.click("#viewer-zoom-out");
         await sec.idle();
         const shares = await sec.page.evaluate(() => window.__sceneShares("2026-06-01"));
-        const bad = shares.filter((d) => d.share < 0.02);
-        const thin = shares.filter((d) => d.share >= 0.02 && d.share < 0.05);
+        // The site lists a date whose scenes reach the view's middle 90%: one outside it is a FAIL;
+        // a scene that reaches it only with a corner (under 5% of the view) is worth a look.
+        const bad = shares.filter((d) => d.middle <= 0);
+        const thin = shares.filter((d) => d.middle > 0 && d.share < 0.05);
         const fmt = (d) => `${d.t} ${(d.share * 100).toFixed(1)}%`;
-        if (bad.length) sec.note("FAIL", `listed, but under 2% of the view has the date's scenes: ${bad.map(fmt).join(", ")}`);
-        if (thin.length) sec.note("WARN", `2-5% of the view: ${thin.map(fmt).join(", ")}`);
+        if (bad.length) sec.note("FAIL", `listed, but the date's scenes miss the view's middle 90%: ${bad.map(fmt).join(", ")}`);
+        if (thin.length) sec.note("WARN", `under 5% of the view: ${thin.map(fmt).join(", ")}`);
         sec.note("PASS", `${shares.length} dates listed`);
         const worst = [...shares].sort((a, b) => a.share - b.share)[0];
         if (worst && worst.share < 0.05) {

@@ -218,7 +218,7 @@ run "plan" {
   # region guard-assert
   assert {
     condition     = module.nasa.reserved_concurrency == 60 && module.noaa.reserved_concurrency == 60 && module.ecmwf.reserved_concurrency == 30
-    error_message = "Default reserved concurrency should cap the tiler at ~$17/h"
+    error_message = "Default reserved concurrency should cap the tiler at ~$23/h"
   }
 
   assert {

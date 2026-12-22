@@ -20,10 +20,10 @@ each other.
 
 | Deployment | Memory | Default cap | Most it can spend |
 |---|---|---|---|
-| nasa (us-west-2) | 2.9 GB | 60 | ~$8.50/h |
+| nasa (us-west-2) | 5 GB | 60 | ~$14.40/h |
 | noaa (us-east-1) | 2 GB | 60 | ~$5.80/h |
 | ecmwf (eu-central-1) | 2 GB | 30 | ~$2.90/h |
-| **total** | | **150** | **~$17/h** (~$20/h with API Gateway, logs and the shield at that load) |
+| **total** | | **150** | **~$23/h** (~$26/h with API Gateway, logs and the shield at that load) |
 
 That is with every instance busy around the clock. At ~3 s per render, 60
 instances serve ~20 fresh tiles a second per region; cached tiles don't

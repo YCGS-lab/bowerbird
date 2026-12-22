@@ -87,7 +87,7 @@ def main():
             ),
             filters=[web.filter_range("cc", "Max cloud cover", "eo:cloud_cover", 0, 100, 20, step=5, unit="%")],
         ),
-        min_zoom=7,
+        min_zoom=8,  # Planetary Computer's Landsat mosaics start at zoom 8 (400 below)
     )
     # endregion landsat-live-source
     products = {}

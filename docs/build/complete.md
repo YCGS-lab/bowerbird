@@ -102,8 +102,8 @@ passed on to their modules (`variables.tf`):
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `tiler_lambda_memory` | `{ nasa = 3008, noaa = 2048, ecmwf = 2048 }` | Lambda memory (MB) per regional deployment; CPU scales with it |
-| `tiler_reserved_concurrency` | `{ nasa = 60, noaa = 60, ecmwf = 30 }` | Cap on concurrent executions: ~$17/h with every instance busy ([Cost guard](/tiler/guard#reserved-concurrency)) |
+| `tiler_lambda_memory` | `{ nasa = 5120, noaa = 2048, ecmwf = 2048 }` | Lambda memory (MB) per regional deployment; CPU scales with it |
+| `tiler_reserved_concurrency` | `{ nasa = 60, noaa = 60, ecmwf = 30 }` | Cap on concurrent executions: ~$23/h with every instance busy ([Cost guard](/tiler/guard#reserved-concurrency)) |
 | `tiler_snap_start` | `false` for all three | SnapStart per deployment. Each published version's snapshot is billed around the clock (~$8/month per 2 GB), used or not; zip packages start in 3-5 s without it. Give all three keys |
 | `tiler_packaging` | `"zip"` | `zip` (managed Python runtime) or `image` (container images in ECR) |
 | `tiler_router` | `true` | A router Lambda in front of each regional tiler (needs `zip`): metadata, outside providers and PMTiles without starting the tiler ([Router Lambda](/tiler/single-api#router-lambda)) |

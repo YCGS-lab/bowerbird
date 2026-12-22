@@ -8,8 +8,8 @@ by this repository's tiler (preset `aster-gdem`, titiler-cmr over the 1 x 1
 degree COGs at LP DAAC, in AWS us-west-2 next to the data).
 
 The elevation colorbar is the one the API renders with (terrain over
--100 to 300 m: sea level a quarter of the way up the ramp, where the
-greens start), so the website's color editor can restyle it. The pre-built
+-500 to 1500 m: sea level a quarter of the way up the ramp, where the
+greens start; mountains reach the browns and whites), so the website's color editor can restyle it. The pre-built
 Greater New Haven COG (create-cog.py) is "aster-dem-prebuilt".
 
 Products: elevation, hillshade (ids as before the single API, so old links work).
@@ -36,8 +36,8 @@ def main():
             title="ASTER GDEM v3 elevation",
             native=NATIVE,
             source=SOURCE,
-            # As datasets.yaml aster-gdem `elevation`: rescale -100,300, colormap terrain
-            layers=[web.layer("dem", web.colormap("terrain", Normalize(-100, 300), "Elevation (m)", band="elevation", extend="both"))],
+            # As datasets.yaml aster-gdem `elevation`: rescale -500,1500, colormap terrain
+            layers=[web.layer("dem", web.colormap("terrain", Normalize(-500, 1500), "Elevation (m)", band="elevation", extend="both"))],
         ),
         "hillshade": web.product(
             title="ASTER GDEM v3 hillshade",
