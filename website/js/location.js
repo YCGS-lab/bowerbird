@@ -1,6 +1,6 @@
 // The selected place: where the maps go back to (⤢ and the 0 key), set from
 // the header's search box (a starred place, or one found by the Places API,
-// terraform/places), and what the location-specific tools are tied to.
+// terraform/places).
 //
 // Place: {name, bbox?: [w, s, e, n], point?: [lon, lat], id?: starred id}.
 // A starred place has an id and a bbox; a searched one has a point (a marker
@@ -20,11 +20,6 @@ export const STARRED = [
   { id: "donnelly", name: "Donnelly, Idaho", bbox: [-116.13, 44.7, -116.04, 44.76] },
 ];
 // #endregion starred
-
-// #region tools
-/** Location-specific tools: a tab panel (main.js) and the starred place it is made for. */
-export const TOOLS = [{ id: "icesat2", label: "ICESat-2 photon profiles", place: "new-haven" }];
-// #endregion tools
 
 const DEBOUNCE_MS = 300;
 const MIN_INTERVAL_MS = 500; // at most ~2 requests/s
@@ -76,20 +71,6 @@ export class Place {
     };
     const p = { name, bbox: nums(bbox, 4), point: nums(point, 2) };
     return p.bbox || p.point ? p : this.current;
-  }
-
-  /** Center [lon, lat] of a place. */
-  static center(p) {
-    return p.point ?? [(p.bbox[0] + p.bbox[2]) / 2, (p.bbox[1] + p.bbox[3]) / 2];
-  }
-
-  /** Whether a place lies in the starred place `id` (its center inside that place's box). */
-  within(p, id) {
-    if (!p) return false;
-    if (p.id === id) return true;
-    const s = this.starred(id);
-    const [x, y] = Place.center(p);
-    return !!s && x >= s.bbox[0] && x <= s.bbox[2] && y >= s.bbox[1] && y <= s.bbox[3];
   }
 }
 // #endregion place-state
@@ -292,70 +273,3 @@ export class SearchBox {
   }
 }
 // #endregion search-box
-
-// #region tools-menu
-/**
- * "Tools" drop-down: the tools for the selected place, then those of other
- * places (picking one goes there). `open(id)` shows a tool's panel; `active()`
- * is the open tool's id (or null).
- */
-export class ToolsMenu {
-  constructor(host, place, { open, active }) {
-    this.place = place;
-    this.openTool = open;
-    this.activeTool = active;
-    host.innerHTML = `
-      <button type="button" class="pill tools-button" aria-expanded="false" aria-controls="tools-list"
-        title="Tools for the selected place">Location tools <span aria-hidden="true">▾</span></button>
-      <div class="tools-list" id="tools-list" hidden></div>`;
-    this.button = host.querySelector(".tools-button");
-    this.list = host.querySelector(".tools-list");
-    this.button.addEventListener("click", () => (this.list.hidden ? this.show() : this.close()));
-    document.addEventListener("pointerdown", (e) => !host.contains(e.target) && this.close());
-    host.addEventListener("focusout", (e) => e.relatedTarget && !host.contains(e.relatedTarget) && !this.list.hidden && this.close());
-    document.addEventListener("keydown", (e) => e.key === "Escape" && !this.list.hidden && this.close());
-  }
-
-  /** The tools for a place (made for the starred place it lies in). */
-  toolsFor(p) {
-    return TOOLS.filter((t) => this.place.within(p, t.place));
-  }
-
-  show() {
-    const p = this.place.current;
-    const here = this.toolsFor(p);
-    const other = TOOLS.filter((t) => !here.includes(t));
-    const item = (t, where) => `
-      <button type="button" class="tools-item${this.activeTool() === t.id ? " active" : ""}" data-id="${t.id}"${this.activeTool() === t.id ? ` aria-current="true"` : ""}>
-        ${esc(t.label)}${where ? `<span class="tools-where">${esc(this.place.starred(t.place).name)}</span>` : ""}
-      </button>`;
-    const name = p ? p.name : "No place selected";
-    this.list.innerHTML = `
-      <div class="tools-head">${esc(name)}</div>
-      ${here.length ? here.map((t) => item(t)).join("") : `<div class="tools-note">No location-specific tools ${p ? `for ${esc(p.name)} ` : ""}yet.</div>`}
-      ${other.length ? `<div class="tools-head">Other places</div>${other.map((t) => item(t, true)).join("")}` : ""}`;
-    this.list.querySelectorAll(".tools-item").forEach((b) =>
-      b.addEventListener("click", () => {
-        const t = TOOLS.find((x) => x.id === b.dataset.id);
-        this.close();
-        if (!here.includes(t)) this.place.set(this.place.starred(t.place));
-        this.openTool(t.id);
-      }),
-    );
-    this.list.hidden = false;
-    this.button.setAttribute("aria-expanded", "true");
-  }
-
-  close() {
-    // A disclosure (button + list of buttons), not an ARIA menu: focus inside goes back to the button.
-    if (this.list.contains(document.activeElement)) this.button.focus();
-    this.list.hidden = true;
-    this.button.setAttribute("aria-expanded", "false");
-  }
-
-  /** Mark the button while a tool is open. */
-  render() {
-    this.button.classList.toggle("active", !!this.activeTool());
-  }
-}
-// #endregion tools-menu

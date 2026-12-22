@@ -33,8 +33,6 @@
         <div class="header-options">
           <!-- Place search: the selected location (location.js) -->
           <div class="place-search" id="place-search"></div>
-          <!-- Tools tied to a location (e.g. ICESat-2 profiles for Greater New Haven) -->
-          <div class="tools-menu" id="tools-menu"></div>
           <button type="button" class="pill cred-button" id="credentials-button" title="Enter API keys for locked datasets">
             <span aria-hidden="true">🔑</span> Credentials
           </button>
@@ -193,45 +191,6 @@
           <label class="toggle"><input type="checkbox" id="anim-loop" checked /> <span>Loop</span></label>
         </div>
         <div class="viewer-legends anim-legend"></div>
-      </section>
-
-      <!-- ICESat-2 beams and photon profiles -->
-      <!-- A location tool (Location tools menu), not one of the tabs -->
-      <section id="icesat2" class="tab-panel" aria-label="ICESat-2 photon profiles" hidden>
-        <div class="is2-body">
-          <div class="is2-left">
-            <div class="is2-lines" role="group" aria-label="Beam passes"></div>
-            <div class="map-frame is2-map-frame">
-              <div class="axis axis-left"></div>
-              <div class="map" id="is2-map">
-                <div class="scalebar"></div>
-                <div class="is2-arrow" tabindex="0" role="slider" aria-label="Position along the beam: drag along the track, or arrow keys" hidden>
-                  <svg viewBox="-14 -20 28 34" width="28" height="34" aria-hidden="true">
-                    <path d="M0 -18 L12 10 L0 3 L-12 10 Z" />
-                  </svg>
-                </div>
-              </div>
-              <div class="axis-corner"></div>
-              <div class="axis axis-bottom"></div>
-            </div>
-            <div class="is2-map-options">
-              <label class="field">Basemap <select id="is2-basemap"></select></label>
-              <label class="toggle is2-canopy"><input type="checkbox" id="is2-canopy" /> <span>Show ATL08 canopy heights (2019-2026)</span></label>
-            </div>
-          </div>
-          <div class="is2-right">
-            <div class="is2-title"></div>
-            <div class="is2-plot"><canvas id="is2-profile" tabindex="0" role="slider" aria-label="Position along the beam, in the photon cross-section" aria-describedby="is2-readout"
-              aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas></div>
-            <div class="is2-under">
-              <span class="is2-readout" id="is2-readout"></span>
-              <button type="button" class="btn subtle" id="is2-zoom-reset" disabled title="Whole line (double-click)">Reset zoom</button>
-            </div>
-            <div class="legend is2-legend-wrap"><div class="lg-title" id="is2-legend-title">ATL08 photon class (select to show or hide)</div><div class="lg-entries is2-legend" role="group" aria-labelledby="is2-legend-title" style="--ncol:5"></div></div>
-            <p class="is2-help">Click a beam on the map to select it. Drag the arrow along the beam, or drag the dashed line in the profile (wheel: zoom, double-click: whole line).
-              NASA ICESat-2 ATL03/ATL08 release 007 via SlideRule Earth.</p>
-          </div>
-        </div>
       </section>
     </main>
 

@@ -41,16 +41,16 @@ Code is shown straight from the source files, so it is always current. Each
 snippet's tab shows the file and the *region* it comes from:
 
 ::: code-group
-<<< @/../website/js/cog.js#clip [website/js/cog.js#clip]
+<<< @/../website/js/tiles.js#tile-cache [website/js/tiles.js#tile-cache]
 :::
 
 A region is a block of the source file between two marker comments, as in
 VS Code's folding regions:
 
 ```js
-// #region clip
+// #region tile-cache
 ...
-// #endregion clip
+// #endregion tile-cache
 ```
 
 The same markers in Python, Terraform and the justfile are `# region name`

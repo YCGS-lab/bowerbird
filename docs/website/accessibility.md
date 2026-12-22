@@ -4,6 +4,11 @@ Status: **fixed and released in 0.7; a screen-reader pass and a WAVE scan are st
 (audit and fixes of 2026-11-04). Every numbered item below has its own commit; see
 [Status of the fixes](#status-of-the-fixes) and [Still to do](#still-to-do).
 
+::: info Since the audit
+The ICESat-2 tool and the Location tools menu were removed with the move to
+[one tile API](./single-api); the items about them no longer apply.
+:::
+
 ## What Yale requires
 
 [Yale Policy 1605, Web Accessibility](https://your.yale.edu/policies-procedures/1605-web-accessibility-policy)

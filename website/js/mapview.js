@@ -4,11 +4,11 @@
 //
 // View states here are in world coordinates (see catalog.js): {target: [x, y],
 // zoom}, with 2^zoom screen pixels per world (EPSG:3857) meter. deck.gl's
-// MapView, which deck.gl-raster needs, takes {longitude, latitude, zoom} with
+// MapView takes {longitude, latitude, zoom} with
 // 512 * 2^zoom pixels around the world; toDeckViewState / fromDeckViewState
 // convert.
 
-import { ClipExtension, MaskExtension, ScatterplotLayer, SolidPolygonLayer } from "../vendor/deck-gl-raster.js";
+import { ClipExtension, MaskExtension, ScatterplotLayer, SolidPolygonLayer } from "../vendor/deck-gl.js";
 import { productLayers as tileLayers } from "./tiles.js";
 
 // Deepest zoom: 2^6 = 64 screen pixels per Web Mercator meter, i.e. ~5 px per
@@ -126,26 +126,20 @@ const maskExtension = new MaskExtension();
 /**
  * Props that show a layer only partly, for comparisons: `opacity`, only right
  * of world x `clipX` (swipe), or only inside the mask layer `maskId` (spy).
- * `kind`: the layer's coordinates, "lnglat" or deck.gl "common" (COG layers).
  */
-export function overlayProps(catalog, { opacity, clipX, maskId } = {}, kind = "lnglat") {
+export function overlayProps(catalog, { opacity, clipX, maskId } = {}) {
   if (opacity != null) return { opacity };
-  if (clipX != null) {
-    const clipBounds =
-      kind === "common" ? [catalog.worldToCommon(clipX, 0), 0, 512, 512] : [catalog.worldToLon(clipX), -90, 180, 90];
-    return { extensions: [clipExtension], clipBounds, clipByInstance: false };
-  }
+  if (clipX != null) return { extensions: [clipExtension], clipBounds: [catalog.worldToLon(clipX), -90, 180, 90], clipByInstance: false };
   if (maskId) return { extensions: [maskExtension], maskId };
   return {};
 }
 
 /**
  * The product's layers (see tiles.js); `overlay` as for overlayProps; `extra`:
- * {time, view, onReady} (the selected time context, the area in view, and a
- * redraw callback for data that arrives later).
+ * {time} (the selected time context).
  */
-export function productLayers(id, catalog, product, loading, overlay, extra = {}) {
-  return tileLayers(id, catalog, product, { loading, props: (kind) => overlayProps(catalog, overlay, kind), ...extra });
+export function productLayers(id, catalog, product, loading, overlay, { time = null } = {}) {
+  return tileLayers(id, product, { loading, props: overlayProps(catalog, overlay), time });
 }
 
 /** Lon / lat [w, s, e, n] of a w x h px map at a world view state. */
@@ -180,7 +174,7 @@ function mapStatus(mapEl, kind) {
  * avoid flicker) in its .map-message element while any are pending; then, if
  * any failed, "N tiles failed to load", a button that retries them: retry()
  * bumps `generation`, which the layers take as an update trigger to request
- * their failed tiles again (tiles.js liveTileLayer, cog.js cogLayer), and
+ * their failed tiles again (tiles.js tileLayer), and
  * calls `onRetry()` (the map's redraw, set by its owner).
  */
 export class LoadingState {
@@ -537,6 +531,7 @@ export function keyHTML(p, catalog, { tag = "", source = true } = {}) {
   const cb = catalog.colorbar(p);
   if (cb) parts.push(colorbarHTML(cb));
   if (p.legend) parts.push(legendHTML(p.legend));
+  if (p.key_note) parts.push(`<div class="key-note">${esc(p.key_note)}</div>`);
   // Where the scene footprints are known (STAC / CMR searches), the map tells apart three kinds of
   // empty areas (tiles.js FootprintLayer, the background, failed tiles' hatching).
   if (["stac", "cmr"].includes(p.time?.availability?.type))

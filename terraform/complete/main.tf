@@ -5,11 +5,14 @@
 # together:
 #
 #   - the website's env.json is written by the site module with
-#     services.tiler = the tiler's URL and services.places = the place
-#     search's (and the repository's other settings from website/env.json),
-#     so the cloud-only datasets and the search box work as deployed;
-#   - the tiler and the place search only allow the website's origin (plus
-#     extra_cors_origins, e.g. a local copy of the site) in CORS.
+#     services.api = the tiler's URL (its OGC API: every map's tiles) and
+#     services.places = the place search's (and the repository's other
+#     settings from website/env.json), so the maps and the search box work
+#     as deployed;
+#   - the tiler's API is public (tiler_cors_origins, default "*": any site
+#     may draw its maps; CloudFront still keeps callers off API Gateway with
+#     its origin secret); the place search only allows the website's origin
+#     (plus extra_cors_origins, e.g. a local copy of the site) in CORS.
 #
 # The tiler's providers (aws, aws.nasa, aws.noaa, aws.ecmwf) come from the
 # caller, whose default_tags tag its resources; the site module configures
@@ -44,7 +47,7 @@ locals {
   repo_env = jsondecode(file("${path.module}/../../website/env.json"))
   site_env = merge(local.repo_env, {
     services = merge(try(local.repo_env.services, {}), {
-      tiler  = module.tiler.url
+      api    = module.tiler.url
       places = var.places ? module.places[0].url : null
     })
   })
@@ -76,7 +79,7 @@ module "tiler" {
 
   name         = "${var.name}-tiler"
   price_class  = var.price_class
-  cors_origins = local.cors_origins
+  cors_origins = var.tiler_cors_origins != null ? var.tiler_cors_origins : local.cors_origins
 
   lambda_memory          = var.tiler_lambda_memory
   reserved_concurrency   = var.tiler_reserved_concurrency
@@ -87,6 +90,14 @@ module "tiler" {
   throttling_burst_limit = var.tiler_throttling_burst_limit
   image_platform         = var.tiler_image_platform
   origin_shield          = var.tiler_origin_shield
+
+  # The single API the website draws every map from (docs/tiler/single-api.md).
+  ogc                     = true
+  upstream_mode           = var.tiler_upstream_mode
+  router                  = var.tiler_router
+  router_memory           = var.tiler_router_memory
+  pmtiles                 = var.tiler_pmtiles
+  pmtiles_batch_max_vcpus = var.tiler_pmtiles_batch_max_vcpus
 
   # Cost guard: watches and, if it trips, disables the website's distribution too.
   guard                        = var.guard

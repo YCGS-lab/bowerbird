@@ -7,8 +7,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="YCGS_", extra="ignore")
 
-    # Optional features: "cmr" mounts titiler-cmr at /cmr (needs Earthdata credentials).
+    # Optional features: "cmr" mounts titiler-cmr at /cmr (needs Earthdata credentials);
+    # "ogc" adds the OGC API dispatcher (/collections, /xyz; ogc/router.py).
     features: str = ""
+    # Hybrid dispatcher: s3://bucket/index.json of pre-generated PMTiles, tried
+    # before rendering (ogc/hybrid.py). Unset: no PMTiles.
+    pmtiles_index: str | None = None
     # Shared secret CloudFront sends as X-Origin-Verify; requests without it are
     # rejected (unset: no check, e.g. local runs).
     origin_verify: str | None = None

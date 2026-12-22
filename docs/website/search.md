@@ -1,9 +1,8 @@
-# Place search and location tools
+# Place search
 
-The header has a search box that takes the maps anywhere and a **Location
-tools** menu. Both work from one shared state, the *selected place*
-(`website/js/location.js`): the place the maps open on and go back to (⤢ and
-`0`), and the place the location-specific tools are matched against.
+The header has a search box that takes the maps anywhere. It sets one
+shared state, the *selected place* (`website/js/location.js`): the place the
+maps open on and go back to (⤢ and `0`).
 
 ## The selected place <Badge type="tip" text="standard" />
 
@@ -14,12 +13,12 @@ tools** menu. Both work from one shared state, the *selected place*
 
 A place is `{name, bbox?, point?, id?}`. **Starred** places are offered before
 anything is typed: Greater New Haven (the catalog's extent, and the default)
-and Donnelly, Idaho, an example with no tools yet. A **searched** place
+and Donnelly, Idaho. A **searched** place
 comes from the Places API with a point (a marker on the maps) and usually a
 box. × clears the place; the maps then go back to the catalog's extent.
 
 Selecting a place fits the viewer, the grid and the animation map to it
-(`placeViewState` in `mapview.js`), closes a tool not made for it, and puts
+(`placeViewState` in `mapview.js`) and puts
 it in the URL (`loc`, except for the default).
 
 ## The search box <Badge type="warning" text="decision" />
@@ -104,20 +103,3 @@ count emails at 500/h (~$0.25/h at most). Above 2,000/h for 15 minutes
 (~$1/h) it runs the kill switch, which sets the place search's reserved
 concurrency to 0 along with the tiler's. The monthly budget backstop counts
 Amazon Location Service too. `tofu apply` restores everything.
-
-## Location tools <Badge type="tip" text="standard" />
-
-::: code-group
-<<< @/../website/js/location.js#tools [website/js/location.js#tools]
-<<< @/../website/js/location.js#tools-menu [tools menu]
-:::
-
-A location tool is a tab panel made for one starred place. The ICESat-2
-photon profiles are the only one so far, for Greater New Haven
-([ICESat-2 profiles](./time#icesat-2-profiles-a-location-tool)). The menu
-first lists the selected place's tools: those whose starred place contains
-the selected place's center, so a searched address in New Haven counts. It
-then lists the other places' tools; picking one of those selects its place
-first. The tool's panel replaces the tabs' (no tab is underlined, and the
-**Location tools** button is outlined), and `tab=icesat2` in the URL still
-opens it.

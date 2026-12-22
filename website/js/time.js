@@ -9,8 +9,7 @@
 // with per-timestep URL parameters and image properties (e.g. cloud cover,
 // for the filters).
 
-import { credential } from "./env.js";
-import { zarrTimeRange } from "./zarr.js";
+import { credential, env } from "./env.js";
 
 // --------------------------------------------------------------------------
 // Keys
@@ -333,10 +332,10 @@ export function availability(catalog, product, bbox) {
   const box = roundBox(capBox(bbox));
   let key;
   if (a.type === "list") key = `${product.id}|list`;
-  else if (a.type === "zarr") key = `zarr|${product.dataset}/${a.source}|${credential(catalog.sources[`${product.dataset}/${a.source}`].credential).slice(-6)}`;
+  else if (a.type === "api") key = `api|${product.collection}`;
   else if (a.type === "range") key = `${product.id}|range`;
   else if (a.type === "planet") key = `planet|${a.prefix}|${credential("planet").slice(-6)}`;
-  else if (a.type === "stac") key = `stac|${product.dataset}/${a.source}|${time.step}|${box}`;
+  else if (a.type === "stac") key = `stac|${a.collection}|${JSON.stringify(a.query ?? [])}|${time.step}|${box}`;
   else key = `${a.type}|${a.concept_id}|${time.step}|${box}`;
   if (!cache.has(key)) {
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
@@ -388,13 +387,22 @@ const PROVIDERS = {
   },
   // #endregion avail-list
 
-  // #region avail-zarr
-  /** Every hour of an ARCO Zarr store's time axis (the store says how recent its data are). */
-  async zarr(catalog, product, a) {
-    const [first, last] = await zarrTimeRange(catalog.sources[`${product.dataset}/${a.source}`]);
-    return new HourlySteps(first, last);
+  // #region avail-api
+  /**
+   * Every hour from `start` to the latest the tile API lists over its last `recent_days`
+   * (/collections/{id}/times; e.g. ERA5-Land: the store says how recent its data are).
+   */
+  async api(catalog, product, a) {
+    const end = new Date();
+    const start = new Date(end.getTime() - (a.recent_days ?? 30) * 86400e3);
+    const p = new URLSearchParams({ start: start.toISOString().slice(0, 19) + "Z", end: end.toISOString().slice(0, 19) + "Z" });
+    const data = await getJSON(`${env.services.api}/collections/${product.collection}/times?${p}`, undefined, "tile API times");
+    const times = (data.times ?? []).map((x) => new Date(x.datetime.replace(/(T\d\d:\d\d(:\d\d)?)$/, "$1Z")));
+    const last = times.filter((d) => !Number.isNaN(+d)).reduce((m, d) => (d > m ? d : m), new Date(0));
+    if (!+last) throw new Error("tile API: no recent times");
+    return new HourlySteps(keyStart(dateKey(new Date(a.start), "hour"), "hour"), keyStart(dateKey(last, "hour"), "hour"));
   },
-  // #endregion avail-zarr
+  // #endregion avail-api
 
   // #region avail-range
   /** Every step from `start` to now minus the product's latency (one file per step at a known place). */
@@ -412,24 +420,23 @@ const PROVIDERS = {
   // #region avail-stac
   /** STAC items over the box (newest first), grouped by timestep. */
   async stac(catalog, product, a, box) {
-    const src = catalog.sources[`${product.dataset}/${a.source}`];
     // Filter properties, and (year / month steps) the region and resolution of acquisitions.
     const props = [...(product.time.filters ?? []).map((f) => f.property), a.region, a.gsd].filter(Boolean);
     const body = {
-      collections: [src.collection],
+      collections: [a.collection],
       bbox: box,
       limit: 1000,
       sortby: [{ field: "datetime", direction: "desc" }],
       // geometry: the scenes' footprints (the map draws "no data in scene" inside them)
       fields: { include: ["id", "geometry", "properties.datetime", ...props.map((p) => `properties.${p}`)], exclude: ["assets", "links"] },
     };
-    if (src.query?.length) {
+    if (a.query?.length) {
       body["filter-lang"] = "cql2-json";
-      body.filter = src.query.length === 1 ? src.query[0] : { op: "and", args: src.query };
+      body.filter = a.query.length === 1 ? a.query[0] : { op: "and", args: a.query };
     }
     const step = product.time.step;
     const groups = new Map();
-    let url = `${src.stac}/search`;
+    let url = `${a.stac}/search`;
     let init = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
     let n = 0;
     while (url && n < a.max_items) {

@@ -17,8 +17,8 @@ is read from the services' own metadata (`?f=json`), so it stays current.
 Note the ArcGIS tile URL order, `{z}/{y}/{x}` (row before column).
 :::
 
-The website draws these tiles as they come, at about their design size so
-the labels stay readable; see [Image-service layers](/website/image-services#xyz-map-tiles).
+The website draws these tiles (through the tile API) at about their design
+size so the labels stay readable; see [Tile layers](/website/tiles#the-tile-layer).
 
 ## Landmarks
 

@@ -1,18 +1,16 @@
-// Where the website runs, and what the user has unlocked.
+// Where the website gets its tiles, and what the user has unlocked.
 //
-//   - env.json: "cloud" ("auto": the deployed website, i.e. any host but
-//     localhost; or true / false) and the URLs of cloud services (e.g.
-//     titiler-cmr and this repository's tiler, which read data next to it in AWS).
-//     Datasets that need the cloud (product.requires.cloud) are disabled
-//     elsewhere. `?cloud=1` / `?cloud=0` in the page URL overrides it, and
-//     `?service.<name>=<url>` sets a service, for testing (e.g.
-//     `?cloud=1&service.tiler=http://localhost:8100` with tiler/serve-local.sh).
+//   - env.json: the URLs of the services the website calls: `api`, the tile
+//     API every map tile comes from (terraform/tiler), and `places`, the place
+//     search (terraform/places). `?service.<name>=<url>` in the page URL sets
+//     one, for testing (e.g. `?service.api=http://localhost:8100` with
+//     tiler/serve-local.sh).
 //   - Credentials (API keys) the user enters in the Credentials dialog, kept
 //     in this browser only: localStorage when "remember" is ticked, else
 //     sessionStorage. Datasets that need one (product.requires.credential)
 //     are locked until it is set.
 
-export const env = { cloud: false, services: {} };
+export const env = { services: {} };
 
 // #region load-env
 export async function loadEnv(url = "env.json") {
@@ -23,15 +21,10 @@ export async function loadEnv(url = "env.json") {
   } catch {
     // no env.json: defaults
   }
-  const local = /^(localhost|127\.|\[::1\]|0\.0\.0\.0)|\.local$/.test(location.hostname) || location.protocol === "file:";
-  let cloud = cfg.cloud ?? "auto";
-  if (cloud === "auto") cloud = !local;
-  const query = new URLSearchParams(location.search);
-  const q = query.get("cloud");
-  if (q === "1" || q === "0") cloud = q === "1";
-  env.cloud = !!cloud;
   env.services = { ...(cfg.services ?? {}) };
-  for (const [k, v] of query) if (k.startsWith("service.") && /^https?:\/\//.test(v)) env.services[k.slice(8)] = v.replace(/\/$/, "");
+  for (const [k, v] of new URLSearchParams(location.search))
+    if (k.startsWith("service.") && /^https?:\/\//.test(v)) env.services[k.slice(8)] = v;
+  for (const [k, v] of Object.entries(env.services)) if (typeof v === "string") env.services[k] = v.replace(/\/$/, "");
   return env;
 }
 // #endregion load-env
@@ -41,14 +34,8 @@ export const CREDENTIALS = {
   planet: {
     label: "Planet API key",
     dataset: "Planet monthly basemaps",
-    help: "From your Planet account settings. Sent only to Planet (tile and Basemaps API requests).",
+    help: "From your Planet account settings. Sent to Planet (the Basemaps API) and with Planet tile requests to the tile API, which sends them on to Planet.",
     link: "https://www.planet.com/account/#/user-settings",
-  },
-  cds: {
-    label: "Copernicus CDS API key",
-    dataset: "ERA5-Land",
-    help: "Your personal access token from the Climate Data Store profile page. Sent only to the CDS. Accept the ERA5-Land licence on the CDS website once.",
-    link: "https://cds.climate.copernicus.eu/profile",
   },
 };
 
@@ -98,21 +85,10 @@ export function onCredentialsChange(fn) {
  * tooltips and notices.
  */
 export function requirement(product) {
+  if (!env.services.api)
+    return { ok: false, kind: "cloud", message: "No tile API: env.json has no services.api (or add ?service.api=<url> to the page URL)." };
   const r = product?.requires;
-  if (!r) return { ok: true };
-  if (r.cloud && !env.cloud)
-    return {
-      ok: false,
-      kind: "cloud",
-      message: `Cloud only: ${r.reason || "read next to the data in AWS"}. Available on the deployed website, not when testing locally.`,
-    };
-  if (r.cloud && r.service && !env.services[r.service])
-    return {
-      ok: false,
-      kind: "cloud",
-      message: `Cloud only: ${r.reason || "read next to the data in AWS"}. This deployment has no "${r.service}" service (see env.json).`,
-    };
-  if (r.credential && !credential(r.credential)) {
+  if (r?.credential && !credential(r.credential)) {
     const c = CREDENTIALS[r.credential];
     return {
       ok: false,

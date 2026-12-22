@@ -218,8 +218,8 @@ deployment; the data are not on AWS.
 ECMWF publishes ERA5-Land as [ARCO](./glossary#arco) Zarr stores, read
 directly with a CDS API key, in two layouts: time-chunked (for maps) and
 geo-chunked (for time series at a point). The preset uses the time-chunked
-store, the same one the [website reads](/website/time#era5-land-from-an-arco-zarr-store)
-in the browser. A `datetime` becomes a lazy nearest-neighbour `sel` on
+store, the same one the website read in the browser before the tile API
+([as of bc319a9](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/docs/website/time.md#era5-land-from-an-arco-zarr-store)). A `datetime` becomes a lazy nearest-neighbour `sel` on
 `time`, so a tile reads only that hour's chunks. The variable is `t2m`.
 
 The alternative, copying a subset into our own S3, is fast but limited to

@@ -2,6 +2,12 @@
 # and checks the routing and per-region settings derived from datasets.yaml.
 
 mock_provider "aws" {
+  mock_resource "aws_batch_compute_environment" {
+    defaults = { arn = "arn:aws:batch:us-east-1:123456789012:compute-environment/mock" }
+  }
+  mock_resource "aws_s3_bucket" {
+    defaults = { arn = "arn:aws:s3:::mock" }
+  }
   mock_data "aws_region" {
     defaults = { region = "us-east-1" }
   }
@@ -42,6 +48,12 @@ mock_provider "aws" {
 mock_provider "aws" {
   alias = "nasa"
 
+  mock_resource "aws_batch_compute_environment" {
+    defaults = { arn = "arn:aws:batch:us-east-1:123456789012:compute-environment/mock" }
+  }
+  mock_resource "aws_s3_bucket" {
+    defaults = { arn = "arn:aws:s3:::mock" }
+  }
   mock_data "aws_region" {
     defaults = { region = "us-west-2" }
   }
@@ -73,6 +85,12 @@ mock_provider "aws" {
 mock_provider "aws" {
   alias = "noaa"
 
+  mock_resource "aws_batch_compute_environment" {
+    defaults = { arn = "arn:aws:batch:us-east-1:123456789012:compute-environment/mock" }
+  }
+  mock_resource "aws_s3_bucket" {
+    defaults = { arn = "arn:aws:s3:::mock" }
+  }
   mock_data "aws_region" {
     defaults = { region = "us-east-1" }
   }
@@ -104,6 +122,12 @@ mock_provider "aws" {
 mock_provider "aws" {
   alias = "ecmwf"
 
+  mock_resource "aws_batch_compute_environment" {
+    defaults = { arn = "arn:aws:batch:us-east-1:123456789012:compute-environment/mock" }
+  }
+  mock_resource "aws_s3_bucket" {
+    defaults = { arn = "arn:aws:s3:::mock" }
+  }
   mock_data "aws_region" {
     defaults = { region = "eu-south-1" }
   }
@@ -293,4 +317,71 @@ run "cors_restricted_adds_origin_to_cache_key" {
     condition     = aws_cloudfront_cache_policy.titiler.parameters_in_cache_key_and_forwarded_to_origin[0].headers_config[0].header_behavior == "whitelist"
     error_message = "Origin must be in the cache key when CORS is restricted"
   }
+  assert {
+    condition     = length(aws_cloudfront_response_headers_policy.public_cors) == 0
+    error_message = "A restricted API's CORS headers come from the app (they vary by Origin)"
+  }
+}
+
+run "cors_public_headers_from_cloudfront" {
+  command = plan
+  variables {
+    cors_origins = ["*"]
+  }
+  assert {
+    condition = (
+      aws_cloudfront_cache_policy.titiler.parameters_in_cache_key_and_forwarded_to_origin[0].headers_config[0].header_behavior == "none"
+      && length(aws_cloudfront_response_headers_policy.public_cors) == 1
+    )
+    error_message = "A public API caches one copy per tile and gets its CORS headers from CloudFront (cached responses without Origin)"
+  }
+}
+
+run "single_api" {
+  command = plan
+  variables {
+    ogc     = true
+    router  = true
+    pmtiles = true
+  }
+  assert {
+    condition = (
+      contains(local.routes, { path = "/xyz/nisar-*", origin = "nasa" })
+      && contains(local.routes, { path = "/collections/era5-*", origin = "ecmwf" })
+      && contains(local.routes, { path = "/xyz/viirs-*", origin = "nasa" })
+      && !anytrue([for r in local.routes : startswith(r.path, "/xyz/landsat")])
+      && length(local.routes) <= 25
+    )
+    error_message = "OGC routes: each non-noaa dataset prefix to its deployment, landsat (noaa) by default; at most 25 behaviors"
+  }
+  assert {
+    condition = (
+      module.nasa.router_function_name != null && length(local.guard_functions) == 6
+      && local.deployment_env["nasa"].YCGS_FEATURES == "cmr,ogc"
+      && local.deployment_env["ecmwf"].YCGS_FEATURES == "ogc"
+      && local.deployment_env["noaa"].YCGS_DEPLOYMENT == "noaa"
+      && local.common_env.YCGS_UPSTREAM_MODE == "proxy"
+      && startswith(local.deployment_env["nasa"].YCGS_PMTILES_INDEX, "s3://")
+    )
+    error_message = "router per region (guarded), ogc features, deployment names, proxy mode, PMTiles index"
+  }
+}
+
+run "browsers_on_root_see_the_docs" {
+  command = plan
+  variables {
+    ogc = true
+  }
+  assert {
+    condition     = strcontains(aws_cloudfront_function.viewer_host.code, "'/docs'")
+    error_message = "With the OGC API, browsers opening / are sent to /docs"
+  }
+}
+
+run "router_needs_ogc" {
+  command = plan
+  variables {
+    router = true
+  }
+  expect_failures = [terraform_data.single_api_checks]
 }

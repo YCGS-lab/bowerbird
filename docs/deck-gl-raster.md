@@ -1,5 +1,12 @@
 # COG rendering with deck.gl-raster
 
+::: info Superseded
+The website no longer renders COGs: every tile now comes from the tile API,
+and deck.gl-raster, `cog.js` and the pre-built COGs were removed (see
+[One tile API](/website/single-api)). This page describes the code as of
+commit `bc319a9`; its code links point there.
+:::
+
 The website's maps used to read the local Cloud-Optimized GeoTIFFs with
 [geotiff.js](https://geotiffjs.github.io/) and color every tile on the CPU
 (`website/js/tiles.js`). They now use

@@ -3,7 +3,7 @@
 // A and B each have a product and a time (slot.js), so B can be the same
 // image at another date: turning comparison on starts B one timestep before A.
 
-import { Deck, MapView, PathLayer, SolidPolygonLayer } from "../vendor/deck-gl-raster.js";
+import { Deck, MapView, PathLayer, SolidPolygonLayer } from "../vendor/deck-gl.js";
 import {
   CONTROLLER,
   LoadingState,
@@ -257,7 +257,7 @@ export class Viewer {
   }
 
   extra(k) {
-    return { time: this.slots[k].ctx(), view: this.bounds, onReady: () => this.update() };
+    return { time: this.slots[k].ctx() };
   }
 
   layers() {

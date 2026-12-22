@@ -1,5 +1,12 @@
 # Old vs new renderer
 
+::: info Superseded
+The website no longer renders COGs: every tile now comes from the tile API,
+and deck.gl-raster, `cog.js` and the pre-built COGs were removed (see
+[One tile API](/website/single-api)). This page describes the code as of
+commit `bc319a9`; its code links point there.
+:::
+
 The website's renderer was migrated from **geotiff.js plus a CPU colorizer**
 to **deck.gl-raster plus generated GPU shaders**. This section compares the
 two implementations. Historical code (commit `bd8e191`, before the

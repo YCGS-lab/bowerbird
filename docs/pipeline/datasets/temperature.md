@@ -180,8 +180,11 @@ ago) straight from ECMWF's ARCO Zarr store of ERA5-Land, using the
 **time-chunked** copy (made for maps: large areas, few time steps per chunk)
 rather than the geo-chunked one (made for long time series at a point).
 Only the chunks over the area in view are fetched; the 0.1° cells are drawn
-with one fixed color range (-20 to 40 °C). See
-[Time, live data and credentials](../../website/time#era5-land-from-an-arco-zarr-store).
+with one fixed color range (-20 to 40 °C). The browser read the store
+itself until the tile API took over
+([as of bc319a9](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/docs/website/time.md#era5-land-from-an-arco-zarr-store)); the
+website's hours now come from the API's `/times` list
+([Which timesteps have data](/website/time#which-timesteps-have-data-in-view)).
 
 ## PRISM
 

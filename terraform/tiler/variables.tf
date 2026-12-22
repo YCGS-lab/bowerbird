@@ -205,3 +205,45 @@ variable "packaging" {
   }
 }
 # endregion packaging
+
+# region single-api
+variable "ogc" {
+  type        = bool
+  description = "The OGC API dispatcher (/collections, /xyz): one URL scheme for every product, rendered server side (docs/tiler/single-api.md)"
+  default     = false
+}
+
+variable "upstream_mode" {
+  type        = string
+  description = "Dispatcher: outside providers' tiles as a redirect, or fetched and returned (proxy: cacheable in CloudFront)"
+  default     = "proxy"
+  validation {
+    condition     = contains(["redirect", "proxy"], var.upstream_mode)
+    error_message = "upstream_mode must be redirect or proxy."
+  }
+}
+
+variable "router" {
+  type        = bool
+  description = "A router Lambda in front of each regional tiler (needs packaging = \"zip\" and ogc): metadata, outside providers and PMTiles without the tiler's start-up"
+  default     = false
+}
+
+variable "router_memory" {
+  type        = number
+  description = "Router Lambda memory (MB)"
+  default     = 1024
+}
+
+variable "pmtiles" {
+  type        = bool
+  description = "Hybrid dispatcher: a PMTiles bucket and AWS Batch build environment per region; the dispatcher serves pre-generated tiles first (needs ogc)"
+  default     = false
+}
+
+variable "pmtiles_batch_max_vcpus" {
+  type        = number
+  description = "Per region: vCPUs of PMTiles builds running at once (cost cap; Fargate ARM ~$0.04 per vCPU-hour)"
+  default     = 32
+}
+# endregion single-api

@@ -19,6 +19,13 @@ The summary marks what has changed since: **fixed** and **obsolete**
 entries need nothing more; **partly** or **mostly fixed** ones say what
 remains. All others are open.
 
+::: info Since the single tile API
+The website now draws every tile from one API ([One tile API](/website/single-api)):
+`cog.js`, `zarr.js`, `icesat2.js`, the render specs in the browser and the
+benchmark fixtures are gone. Entries about them are marked **obsolete**;
+their text still describes the code as of commit `bc319a9`.
+:::
+
 ## Summary
 
 | # | Issue | Area | Severity | Origin |
@@ -27,11 +34,11 @@ remains. All others are open.
 | [2](#hillshade-direction) | Hillshades were lit from the southeast, not the northwest | pipeline, viewer | high | earlier, **fixed** |
 | [3](#preview-exposes-repo) | `just preview` served the whole repository, credentials included, to the network | tooling | high | earlier, **fixed** |
 | [4](#serve-root) | `serve.py` served the repository root, not `website/` | tooling | medium | earlier, **fixed** |
-| [5](#fixtures-in-catalog) | Benchmark fixtures end up in the menu and in the deployed site | tooling | medium | migration |
+| [5](#fixtures-in-catalog) | Benchmark fixtures end up in the menu and in the deployed site | tooling | medium | migration, **obsolete** |
 | [6](#deploy-delete) | `just deploy` can delete COGs from the bucket, with no versioning to recover them | deploy | medium | earlier |
 | [7](#terraform-state) | README, justfile and Terraform disagree about where the state lives | deploy | medium | earlier |
-| [8](#texture-leak) | Tile textures are not freed when a COG layer is removed | viewer | medium | migration |
-| [9](#spec-edge-cases) | Bad numbers in a render spec hang the tab or break the shader | viewer | medium | both |
+| [8](#texture-leak) | Tile textures are not freed when a COG layer is removed | viewer | medium | migration, **obsolete** |
+| [9](#spec-edge-cases) | Bad numbers in a render spec hang the tab or break the shader | viewer | medium | both, **obsolete** |
 | [10](#errors-stop-rendering) | One failing product stops all map updates; failures are silent | viewer | medium | both, **partly fixed** |
 | [11](#loading-counter) | The grid's loading counter goes negative after a product change | viewer | medium | earlier |
 | [12](#url-validation) | URL values (`cols`, `mode`) are not validated | viewer | medium | earlier |

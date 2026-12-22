@@ -4,11 +4,16 @@
 # ///
 """Write website/catalog.json: the image menu for the web viewer.
 
+Every product on the website is a collection of the tile API (tiler/,
+`/xyz/{collection}/{z}/{x}/{y}.png`), which renders it on the server; the
+catalog says which collection (COLLECTIONS), how its tiles are cut (tile size,
+deepest zoom), how its timesteps are listed and picked, and the text around
+the image (title, subtitle, colorbar, source, links).
+
 Reads website/image-data/<dataset>.json, written by each dataset's
-create-cog.py (local COGs) or website-layers.py (image services the website
-reads directly): the data sources, and per product the layers with their
-render specs (band combinations, value ranges, colormaps) and the text
-around the image (title, subtitle, colorbar or legend, source).
+website-layers.py: the data sources and per product its layers' render specs
+(the colorbar comes from these) and text. Products without a collection
+(e.g. images pre-built by create-cog.py) are left out.
 
 Products are grouped by the TREE below; products that exist but are not in
 TREE are listed under "Other".
@@ -17,6 +22,7 @@ TREE are listed under "Other".
 """
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -102,7 +108,7 @@ TREE = [
         "Night lights",
         item("viirs-nightlights", "radiance", "VIIRS Black Marble, annual (500 m)", "VIIRS Black Marble night lights"),
     ),
-    # Datasets for one area only: statewide services, and images pre-built for Greater New Haven.
+    # Datasets for one area only: statewide services.
     group(
         "Location-specific",
         group(
@@ -118,26 +124,6 @@ TREE = [
                 item("ct-lidar", "hillshade", "Hillshade, 2016, 2023 (0.6 m)", "Connecticut lidar hillshade (bare earth)"),
                 item("ct-lidar", "surface", "Surface elevation, 2023 (0.9 m)", "Connecticut 2023 lidar surface elevation"),
             ),
-            group(
-                "Impervious surface 2023 (pre-built, Greater New Haven)",
-                item("ct-impervious-2023", "classes", "Classes", "Connecticut 2023 impervious surface classes"),
-                item("ct-impervious-2023", "impervious", "Impervious / not", "Connecticut 2023 impervious surface"),
-            ),
-            group(
-                "Greater New Haven (pre-built)",
-                item("landsat-pan", "pan", "Landsat 8 panchromatic, 2024-08-27 (15 m, pre-built, Greater New Haven)", "Landsat 8 panchromatic (OLI band 8)"),
-                item("viirs-lst-prebuilt", "lst", "VIIRS LST, 2026-06-03 (750 m swath, pre-built, Greater New Haven)", "VIIRS land surface temperature (750 m)"),
-                item("goes-lst-prebuilt", "lst", "GOES-19 ABI LST, 2026-06-03 (2 km, pre-built, Greater New Haven)", "GOES-19 ABI land surface temperature (2 km)"),
-                item("prism", "tmean", "PRISM air temperature, July 2026 mean (800 m, pre-built, Greater New Haven)", "PRISM mean air temperature"),
-                item("aster-dem", "elevation", "ASTER GDEM v3 elevation (30 m, pre-built, Greater New Haven)", "ASTER GDEM v3 elevation"),
-                item("aster-dem", "hillshade", "ASTER GDEM v3 hillshade (30 m, pre-built, Greater New Haven)", "ASTER GDEM v3 hillshade"),
-                item("icesat2", "canopy_height", "ICESat-2 canopy height, May-Sep 2025-2026 (pre-built, Greater New Haven)", "ICESat-2 ATL08 canopy height"),
-                item("icesat2", "canopy_height_allyears", "ICESat-2 canopy height, growing seasons 2019-2026 (pre-built, Greater New Haven)", "ICESat-2 ATL08 canopy height"),
-                item("icesat2", "tracks", "ICESat-2 photon profile sample lines (pre-built, Greater New Haven)", "ICESat-2 photon profile sample lines"),
-                item("smap-prebuilt", "sm_rootzone", "SMAP root-zone soil moisture, 2026-07-30 (9 km, pre-built, Greater New Haven)", "SMAP L4 root-zone soil moisture (0-100 cm)"),
-                item("chirps-prebuilt", "precip", "CHIRPS precipitation, 2026-07-29 (0.05°, pre-built, Greater New Haven)", "CHIRPS v3 daily precipitation"),
-                item("viirs-nightlights-prebuilt", "radiance", "VIIRS Black Marble 2025 (500 m, pre-built, Greater New Haven)", "VIIRS Black Marble night lights"),
-            ),
         ),
     ),
 ]
@@ -148,13 +134,11 @@ TREE = [
 # "More info" (the dataset's or mission's home page) and "Data access" (where
 # the product shown can be downloaded; not necessarily where the website reads
 # it from) on each product's source line. Keys are datasets, or
-# "<dataset>/<product>" for one product; a pre-built variant ("<dataset>-prebuilt")
-# shares its live dataset's links. Update by hand.
+# "<dataset>/<product>" for one product. Update by hand.
 EARTHDATA_SEARCH = "https://search.earthdata.nasa.gov/search/granules?p={}&sb[0]=-73.05%2C41.25%2C-72.79%2C41.36"
 LINKS = {
     # USGS EarthExplorer has no stable link to one dataset: pick Landsat > Landsat Collection 2 Level-2 (Level-1 for pan)
     "landsat": dict(info="https://www.usgs.gov/landsat-missions", data="https://earthexplorer.usgs.gov/"),
-    "landsat-pan": dict(info="https://www.usgs.gov/landsat-missions/landsat-8", data="https://earthexplorer.usgs.gov/"),
     "naip": dict(
         info="https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip",
         data="https://earthexplorer.usgs.gov/",
@@ -164,18 +148,9 @@ LINKS = {
     "ct-lidar": dict(info="https://maps.cteco.uconn.edu/data/lidar/", data="https://maps.cteco.uconn.edu/download/"),
     "3dep": dict(info="https://www.usgs.gov/3d-elevation-program", data="https://apps.nationalmap.gov/downloader/"),
     # Earthdata Search: the collection, with Greater New Haven drawn as the search box
-    "aster-dem": dict(info="https://www.earthdata.nasa.gov/data/catalog/lpcloud-astgtm-003", data=EARTHDATA_SEARCH.format("C1711961296-LPCLOUD")),
     "viirs-lst": dict(info="https://www.earthdata.nasa.gov/data/catalog/lpcloud-vnp21a1d-002", data=EARTHDATA_SEARCH.format("C2545314555-LPCLOUD")),
-    # the pre-built image is the VNP21 swath, not the daily grid
-    "viirs-lst-prebuilt": dict(info="https://www.earthdata.nasa.gov/data/catalog/lpcloud-vnp21-002", data=EARTHDATA_SEARCH.format("C2545314550-LPCLOUD")),
     "goes-lst": dict(info="https://www.star.nesdis.noaa.gov/goesr/product_land_lst.php", data="https://noaa-goes19.s3.amazonaws.com/index.html#ABI-L2-LSTC/"),
     "era5-land": dict(info="https://www.ecmwf.int/en/era5-land", data="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land?tab=download"),
-    "prism": dict(info="https://prism.oregonstate.edu/", data="https://data.prism.oregonstate.edu/time_series/us/an/800m/tmean/monthly/2026/"),
-    "icesat2": dict(info="https://icesat-2.gsfc.nasa.gov/", data="https://nsidc.org/data/atl08/versions/7"),
-    "ct-impervious-2023": dict(
-        info="https://maps.cteco.uconn.edu/data/flight2023/impervious/",
-        data="https://geodata.ct.gov/datasets/ctmaps::impervious-surface-land-connecticut-2023",
-    ),
     "nisar-gcov": dict(info="https://science.nasa.gov/mission/nisar/", data=EARTHDATA_SEARCH.format("C2854338529-ASF")),
     "smap": dict(info="https://smap.jpl.nasa.gov/", data="https://nsidc.org/data/spl4smgp/versions/8"),
     "chirps": dict(info="https://www.chc.ucsb.edu/data/chirps3", data="https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/final/sat/"),
@@ -194,54 +169,128 @@ LINKS = {
 # endregion links
 
 
+# region collections
+# The tile API collection of each product (tiler/src/ycgs_titiler/ogc/products.yaml).
+COLLECTIONS = {
+    "streetmap/osm": "streetmap-osm",
+    "streetmap/esri": "streetmap-esri",
+    "streetmap/usgs-topo": "streetmap-usgs-topo",
+    "planet/truecolor": "planet-truecolor",
+    "naip/truecolor": "naip-truecolor",
+    "naip/cir": "naip-cir",
+    **{f"landsat/{k}": f"landsat-{k}" for k in ("truecolor", "cir", "veg", "urban", "lst")},
+    "viirs-lst/lst": "viirs-lst",
+    "goes-lst/lst": "goes-lst",
+    "era5-land/t2m": "era5-t2m",
+    "3dep/elevation": "3dep-elevation",
+    "3dep/hillshade": "3dep-hillshade",
+    **{f"nisar-gcov/{k}": f"nisar-{k}" for k in ("balanced", "vegetation", "urban", "water", "hh", "hv")},
+    "smap/sm_rootzone": "smap-rootzone",
+    "chirps/precip": "chirps-precip",
+    "viirs-nightlights/radiance": "viirs-nightlights",
+    "ct-ortho/truecolor": "ct-ortho-truecolor",
+    "ct-ortho/cir": "ct-ortho-cir",
+    "ct-lidar/elevation": "ct-lidar-elevation",
+    "ct-lidar/hillshade": "ct-lidar-hillshade",
+    "ct-lidar/surface": "ct-lidar-surface",
+}
+
+# Products whose colors the image service chooses (Esri's ShadedRelief raster function, "Elevation #1"
+# color ramp, with its own stretch): the render spec's colorbar would not match, so none is shown.
+PROVIDER_COLORS = {
+    "3dep/elevation": "Colors: USGS 3DEP image service's shaded relief (Esri \"Elevation #1\" color ramp).",
+    "ct-lidar/elevation": "Colors: CT ECO image service's shaded relief (Esri \"Elevation #1\" color ramp).",
+    "ct-lidar/surface": "Colors: CT ECO image service's shaded relief (Esri \"Elevation #1\" color ramp).",
+}
+
+# Query parameter of the tile API for each filter property (tiles.js tileParams).
+FILTER_PARAMS = {"eo:cloud_cover": "max_cloud_cover"}
+
+# ERA5-Land: hourly since 1950; the tile API lists the recent hours (the store's latency).
+ERA5_AVAILABILITY = dict(type="api", start="1950-01-01T00:00:00Z", recent_days=30)
+
+TILE = 512
+CIRCUMFERENCE = 2 * math.pi * 6378137
+COLORBAR_KEYS = ("label", "colors", "vmin", "vmax", "scale", "extend", "under", "over", "ticks")
+
+
+def max_tile_zoom(res: float) -> int:
+    """Deepest tile zoom worth requesting: tile pixels as fine as the source pixels."""
+    return math.ceil(math.log2(CIRCUMFERENCE / (TILE * res)) - 1e-6)
+
+
+def api_product(pid: str, p: dict, sources: dict) -> dict:
+    """A product as the website shows it: its collection, tiling, time spec and text (no render specs)."""
+    srcs = [sources[l["source"]] for l in p["layers"]]
+    src = srcs[0]
+    out = {k: v for k, v in p.items() if k not in ("layers", "requires", "time")}
+    out["collection"] = COLLECTIONS[pid]
+    if src["type"] == "xyz":
+        out["tile_size"] = src["tile_size"]
+        out["max_zoom"] = src["max_zoom"]
+        out["smooth"] = bool(src.get("smooth"))
+    else:
+        res = min([src["res"], *(v["res"] for v in (src.get("variants") or {}).values() if "res" in v)])
+        out["max_zoom"] = src.get("max_zoom") or max_tile_zoom(res)
+    if pid in PROVIDER_COLORS:
+        out["key_note"] = PROVIDER_COLORS[pid]
+    else:
+        cb = next((l["render"] for l in p["layers"] if l["render"]["type"] == "colormap" and l["render"].get("label")), None)
+        if cb:
+            out["key"] = {k: cb[k] for k in COLORBAR_KEYS if k in cb}
+    if attr := sorted({s["attribution"] for s in srcs if s.get("attribution")}):
+        out["attribution"] = attr
+    if (req := p.get("requires")) and req.get("credential") and req["credential"] != "cds":
+        out["requires"] = {"credential": req["credential"]}  # the API reads everything else itself
+    if time := p.get("time"):
+        time = json.loads(json.dumps(time))
+        a = time["availability"]
+        if a["type"] == "stac":
+            s = sources[f"{p['dataset']}/{a.pop('source')}"]
+            a.update(stac=s["stac"], collection=s["collection"])
+            if s.get("query"):
+                a["query"] = s["query"]
+        elif a["type"] == "zarr":
+            time["availability"] = dict(ERA5_AVAILABILITY)
+        for f in time.get("filters", []):
+            f["param"] = FILTER_PARAMS[f["property"]]
+        out["time"] = time
+    return out
+# endregion collections
+
+
 # region load-and-resolve
 def load_specs() -> tuple[dict, dict]:
-    """Sources {"<dataset>/<name>": source} and products {"<dataset>/<product>": product}.
+    """Sources {"<dataset>/<name>": source} and the API products {"<dataset>/<product>": product}.
 
     Each product gets its dataset's `meta` (time, requires, coverage, min_zoom;
-    the product's own keys win), and, if it has no coverage, the bounds of its
-    COG sources (data stored for the website extent only)."""
+    the product's own keys win)."""
     sources, products = {}, {}
     for path in sorted(web.WEB_DATA.glob("*.json")):
         spec = json.loads(path.read_text())
         if "dataset" not in spec:
-            continue  # e.g. the ICESat-2 profiles
+            continue  # not a dataset's layers
         ds = spec["dataset"]
         for name, s in spec["sources"].items():
             sources[f"{ds}/{name}"] = s
         for name, p in spec["products"].items():
+            pid = f"{ds}/{name}"
+            if pid not in COLLECTIONS:
+                continue  # not served by the tile API (e.g. pre-built COGs)
             p = {"dataset": ds, **spec.get("meta", {}), **p}
             p["layers"] = [{**l, "source": f"{ds}/{l['source']}"} for l in p["layers"]]
-            if not p.get("coverage"):
-                p["coverage"] = cog_coverage([sources[l["source"]] for l in p["layers"]])
             if links := links_for(ds, name):
                 p["links"] = links
-            products[f"{ds}/{name}"] = p
+            products[pid] = api_product(pid, p, sources)
     return sources, products
 
 
 def links_for(dataset: str, product: str) -> dict | None:
-    """A product's LINKS entry: its own, its dataset's, or its live dataset's (pre-built variants)."""
-    for k in (f"{dataset}/{product}", dataset, dataset.removesuffix("-prebuilt")):
+    """A product's LINKS entry: its own or its dataset's."""
+    for k in (f"{dataset}/{product}", dataset):
         if k in LINKS:
             return LINKS[k]
     return None
-
-
-def cog_coverage(layer_sources: list[dict]) -> dict | None:
-    """Lon / lat bounds of the COG sources among a product's layers (None if it has none)."""
-    from pyproj import Transformer
-
-    cogs = [s for s in layer_sources if s["type"] == "cog"]
-    if not cogs:
-        return None
-    to_ll = Transformer.from_crs(CRS, "EPSG:4326", always_xy=True)
-    xmin = min(s["bounds"][0] for s in cogs)
-    ymin = min(s["bounds"][1] for s in cogs)
-    xmax = max(s["bounds"][2] for s in cogs)
-    ymax = max(s["bounds"][3] for s in cogs)
-    (w, e), (s_, n) = to_ll.transform([xmin, xmax], [ymin, ymax])
-    return web.coverage(round(w, 5), round(s_, 5), round(e, 5), round(n, 5), "Greater New Haven (pre-built for this area only)")
 
 
 def resolve(node: dict, products: dict, seen: set) -> dict | None:
@@ -259,7 +308,7 @@ def resolve(node: dict, products: dict, seen: set) -> dict | None:
 
 def main():
     # region catalog-json
-    sources, products = load_specs()
+    _, products = load_specs()
     seen = set()
     tree = [n for n in (resolve(g, products, seen) for g in TREE) if n]
     other = [resolve(item(*pid.split("/", 1), pid.replace("/", ": ")), products, seen) for pid in products if pid not in seen]
@@ -270,25 +319,18 @@ def main():
     catalog = dict(
         crs=CRS,
         extent=dict(title=v.title, bounds=list(v.bounds)),
-        sources=sources,
         tree=tree,
     )
     out = config.REPO / "website" / "catalog.json"
     out.write_text(json.dumps(catalog, indent=1, ensure_ascii=False) + "\n")
     # endregion catalog-json
-    kinds = {}
-    for s in sources.values():
-        kinds[s["type"]] = kinds.get(s["type"], 0) + 1
-    print(
-        f"wrote {out.relative_to(config.REPO)}: {len(products)} products from {len(sources)} sources "
-        f"({', '.join(f'{n} {k}' for k, n in sorted(kinds.items()))})"
-    )
+    print(f"wrote {out.relative_to(config.REPO)}: {len(products)} products (tile API collections)")
     no_links = sorted(pid for pid in products if not links_for(*pid.split("/", 1)))
     if no_links:
         print(f"  no LINKS entry: {', '.join(no_links)}")
     missing = sorted({f"{n['dataset']}/{n['product']}" for n in _items(TREE)} - set(products))
     if missing:
-        print(f"  not built yet (run the dataset's create-cog.py / website-layers.py): {', '.join(missing)}")
+        print(f"  not built yet (run the dataset's website-layers.py): {', '.join(missing)}")
 
 
 def _items(nodes):

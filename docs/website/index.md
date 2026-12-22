@@ -1,13 +1,15 @@
 # Map viewer
 
 `website/` is a static site, named **Bowerbird** in its header and page
-title: `index.html`, a stylesheet, sixteen ES modules in `js/`, and the
-vendored bundles in `vendor/` (deck.gl and deck.gl-raster, the COG decoder
-worker, zarrita). There is no server-side code and no build step for the
-application code: the browser loads the modules as they are. At start-up it
-fetches `env.json` (see [Where the website runs](./time#where-the-website-runs-and-credentials))
-and `catalog.json` (see [Website data and the catalog](/pipeline/website-data));
-after that it draws every image itself, tile by tile.
+title: `index.html`, a stylesheet, thirteen ES modules in `js/`, and one
+vendored bundle, `vendor/deck-gl.js` (deck.gl). There is no server-side code
+and no build step for the application code: the browser loads the modules
+as they are. At start-up it fetches `env.json` (see
+[Where the website runs](./time#where-the-website-runs-and-credentials))
+and `catalog.json` (see [Website data and the catalog](/pipeline/website-data)).
+Every image then comes from one tile API, as rendered PNG tiles; see
+[Tile layers](./tiles), and [One tile API](./single-api) for what that
+removed.
 
 ## Modules
 
@@ -15,114 +17,85 @@ after that it draws every image itself, tile by tile.
 flowchart TD
   main["main.js<br/>start-up, tabs, URL"]
   catalog["catalog.js<br/>catalog, coordinates"]
-  location["location.js<br/>place, search, tools"]
+  location["location.js<br/>place, search"]
   viewer["viewer.js<br/>one map + compare"]
   grid["grid.js<br/>synchronized grid"]
   animation["animation.js<br/>animation tab"]
-  icesat2["icesat2.js<br/>ICESat-2 profiles"]
   picker["picker.js<br/>image menu"]
   tc["timecontrol.js<br/>time controls"]
   slot["slot.js<br/>one map's selection"]
   time["time.js<br/>timesteps in view"]
   mapview["mapview.js<br/>view states, map chrome"]
-  tiles["tiles.js<br/>layers; live sources"]
-  cog["cog.js<br/>COG layers, shaders"]
-  zarr["zarr.js<br/>ARCO Zarr grids"]
-  vendor[["vendor/deck-gl-raster.js"]]
-  worker[["vendor/geotiff-worker.js"]]
-  zarrita[["vendor/zarrita.js"]]
-  main --> catalog & location & viewer & grid & animation & icesat2
+  tiles["tiles.js<br/>tile layers, tile cache"]
+  api[("tile API<br/>env.json services.api")]
+  vendor[["vendor/deck-gl.js"]]
+  main --> catalog & location & viewer & grid & animation
   viewer & grid & animation --> picker & slot
   viewer & grid --> tc
   slot --> time
-  viewer & grid & animation & icesat2 --> mapview --> tiles --> cog --> vendor
-  tiles --> zarr -.->|"on first use"| zarrita
-  cog -.->|"decoder pool"| worker
+  viewer & grid & animation --> mapview --> tiles --> vendor
+  tiles -.->|"PNG tiles"| api
+  time -.->|"timesteps"| api
 ```
 
-All map modules import deck.gl from `vendor/deck-gl-raster.js` (deck.gl 9.4
-and deck.gl-raster 0.8.1 in one file), and most import `env.js`; only the
-main chain is drawn.
+All map modules import deck.gl from `vendor/deck-gl.js` (deck.gl 9.4), and
+most import `env.js`; only the main chain is drawn. `time.js` also asks
+STAC, CMR and Planet which dates have data over the view (see
+[Which timesteps have data](./time#which-timesteps-have-data-in-view)).
 
 | Module | Role | Page |
 |---|---|---|
 | `main.js` | Loads `env.json` and the catalog, builds the tabs, syncs state with the URL, keyboard shortcuts | [Page, picker and URL state](./page) |
 | `env.js` | Where the site runs (`env.json`: cloud or local, service URLs), the user's API keys and the credentials dialog | [Time, live data and credentials](./time#where-the-website-runs-and-credentials) |
 | `catalog.js` | The `Catalog` class: product tree, lookups, coordinate conversions | [Catalog and coordinates](./catalog) |
-| `location.js` | The selected place, the place search box and the location tools menu | [Place search and location tools](./search) |
+| `location.js` | The selected place and the place search box | [Place search](./search) |
 | `viewer.js` | The Viewer tab: one map, optional comparison (swipe, opacity, spy) | [Viewer, compare and grid](./viewer-and-grid) |
 | `grid.js` | The Grid tab: many maps with shared pan/zoom on one WebGL canvas | [Viewer, compare and grid](./viewer-and-grid#one-canvas-for-the-grid) |
 | `animation.js` | The Animation tab: frames loaded ahead of time, played back | [Time, live data and credentials](./time#animation-tab) |
-| `icesat2.js` | The ICESat-2 location tool: beam passes on a map and a photon cross-section | [Time, live data and credentials](./time#icesat-2-profiles-a-location-tool) |
 | `picker.js` | The searchable image menu | [Page, picker and URL state](./page#the-image-picker) |
 | `slot.js` | One map's selection (product, time, options) and why it cannot be shown | [Time, live data and credentials](./time#one-map-s-selection-slot) |
 | `timecontrol.js` | The time controls under a map's picker: drop-down, calendar, month grid | [Time, live data and credentials](./time#the-time-control) |
 | `time.js` | Timestep keys, and which timesteps have data over the area in view | [Time, live data and credentials](./time#which-timesteps-have-data-in-view) |
 | `mapview.js` | View-state conversion, zoom limits, compare-mode props, the place marker, axes, scale bar, colorbars, loading messages | [Map views](./map-views) |
-| `tiles.js` | Turns a product into deck.gl layers; image services, tilers and XYZ map tiles | [Image-service layers](./image-services) |
-| `cog.js` | COG layers with deck.gl-raster; render spec → shader | [COG layers](./cog-layers) |
-| `zarr.js` | ERA5-Land hours read from ARCO Zarr stores with zarrita | [Time, live data and credentials](./time#era5-land-from-an-arco-zarr-store) |
+| `tiles.js` | A product's tile layer: tile URLs on the API, the tile cache, failed tiles, prefetch for the animation | [Tile layers](./tiles) |
 
 ## How a map gets drawn
 
-A product is a list of layers (from the catalog). Each layer becomes one
-deck.gl layer, chosen by its source type:
-
-```mermaid
-flowchart LR
-  P["product<br/>(layers bottom to top)"] --> L{"source type"}
-  L -->|cog| C["FinerCOGLayer<br/>(deck.gl-raster)"]
-  L -->|"arcgis, pc-mosaic,<br/>titiler-cmr, tiler"| A["TileLayer → BitmapLayer<br/>tiles colored on the CPU"]
-  L -->|xyz| X["TileLayer → BitmapLayer<br/>map tiles as they come"]
-  L -->|zarr| Z["BitmapLayer<br/>the hour's grid, colored on the CPU"]
-  C --> GPU["GPU: generated shader<br/>colors each screen pixel"]
-```
-
-The live sources (ArcGIS ImageServers, Planetary Computer mosaics,
-titiler-cmr and this repository's tiler) mostly send raw values: float
-images or NumPy (NPY) tiles (NAIP comes as 8-bit images). `tiles.js` colors
-them on the CPU with the same render specs and keeps them in one tile cache;
-see [Image-service layers](./image-services) and
-[Live sources](./time#live-sources).
-
-For a COG, one tile's journey:
+A product is one collection of the tile API. Its map is one deck.gl
+`TileLayer`; each tile is a PNG the API renders (or redirects to a provider
+that renders it):
 
 ```mermaid
 sequenceDiagram
-  participant D as deck.gl / COGLayer
-  participant T as tile traversal
-  participant G as getTileData (cog.js)
-  participant W as decoder worker
-  participant S as server (COG)
-  participant F as fragment shader
-  D->>T: viewport changed
-  T->>T: pick overview level + visible tiles
-  T->>G: load tile (x, y) of that level
-  G->>S: HTTP range request for the tile's bytes
-  S-->>G: compressed tile (LERC / JPEG / DEFLATE)
-  G->>W: decode
-  W-->>G: band arrays
-  G->>G: keep the spec's bands, mark no data,<br/>upload as a float texture
-  G-->>D: tile data (texture)
-  D->>F: draw the tile's mesh with the<br/>render spec's shader module
-  F->>F: per screen pixel: sample texture,<br/>stretch / colormap / shade / dilate
+  participant D as deck.gl TileLayer
+  participant C as tile cache (tiles.js)
+  participant A as tile API
+  participant P as provider (PC, Esri, Planet, NASA…)
+  D->>D: viewport changed: pick zoom + visible tiles
+  D->>C: tile (z, x, y) for the product's URL
+  alt cached
+    C-->>D: compressed image
+  else
+    C->>A: GET /xyz/{collection}/{z}/{x}/{y}.png?datetime=…
+    A->>P: render (or 302 to the provider)
+    P-->>A: tile
+    A-->>C: 200 PNG / 204 no data
+    C-->>D: compressed image
+  end
+  D->>D: createImageBitmap, draw a BitmapLayer
 ```
 
 ## Key design decisions
 
 ::: warning Decisions to review
-1. **Each product layer is its own deck.gl layer**, composited by the GPU.
-   The old renderer composited layers into one bitmap per tile on the CPU.
-   → [Views and compositing](/comparison/views)
-2. **COGs are read by deck.gl-raster and colored by shaders generated from
-   the render specs.** → [COG layers](./cog-layers)
-3. **`MapView` for deck.gl, "world" coordinates for everything else.**
+1. **Every tile comes from one API, rendered on the server.** The browser
+   draws images; it reads no raster formats and holds no render specs.
+   → [Tile layers](./tiles), [One tile API](./single-api)
+2. **`MapView` for deck.gl, "world" coordinates for everything else.**
    → [Map views](./map-views)
-4. **Image services and tilers are read live**, their raw tiles colored on
-   the CPU with the same render specs. → [Image-service layers](./image-services)
-5. **The grid draws all its maps on one canvas.**
+3. **The grid draws all its maps on one canvas.**
    → [Viewer, compare and grid](./viewer-and-grid#one-canvas-for-the-grid)
-6. **All state lives in the URL hash**, so any view can be linked.
+4. **All state lives in the URL hash**, so any view can be linked.
    → [Page, picker and URL state](./page#state-in-the-url)
 :::
 

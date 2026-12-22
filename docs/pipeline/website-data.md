@@ -1,6 +1,15 @@
 # Website data and the catalog
 
-The website draws every image itself from **data plus instructions**:
+::: info Since the single tile API
+The website no longer reads the sources or applies the render specs below:
+every image is a collection of the [tile API](/website/tiles), rendered on
+the server. The dataset scripts still describe each product this way, and
+`build_catalog.py` takes from it what the website needs (titles, time
+specs, colorbars); see [The catalog](#the-catalog). The COGs are no longer
+shown.
+:::
+
+The pipeline describes every image as **data plus instructions**:
 
 - **Sources**: where the values come from. A local COG written by
   `create-cog.py`, or a live service: an ArcGIS ImageServer, XYZ map tiles,
@@ -27,10 +36,10 @@ flowchart TB
   Tif -.->|"range requests"| Site
 ```
 
-::: warning Design decision: values in the files, colors in the browser
+::: warning Design decision: values in the files, colors declared in JSON
 The COGs, and most live sources, hold physical values (°C, meters,
-reflectance, dB), not colors. Colors are declared in JSON and applied in the
-browser. Why:
+reflectance, dB), not colors. Colors are declared in JSON (and, until the
+tile API, applied in the browser). Why:
 - **One source, many products.** Landsat's five Level-2 products (true
   color, two false-color composites, urban, temperature) are different render
   specs over the same live Planetary Computer source. NISAR's dB bands and
@@ -39,9 +48,12 @@ browser. Why:
 - **The key matches the image.** The colorbar and legend are drawn from the
   same spec that colors the pixels.
 
-**Cost:** the browser must implement every render-spec feature. Today it does
-so twice: on the GPU for COGs ([COG layers](/website/cog-layers)) and on the
-CPU for live tiles and grids ([Image-service layers](/website/image-services)).
+**Cost:** whatever draws the images must implement every render-spec
+feature. Before the tile API the browser did so twice: on the GPU for COGs
+([COG layers, as of bc319a9](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/docs/website/cog-layers.md)) and on the CPU for live
+tiles ([Image-service layers, as of bc319a9](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/docs/website/image-services.md)).
+The tile API's collections now carry their own rendering, which must match
+the colorbars the catalog takes from these specs.
 :::
 
 ## Writing COGs
@@ -174,13 +186,32 @@ zoomed out. The text fields (`title`, `subtitle`, `native`, `source`,
 
 ## The catalog
 
-`scripts/website/build_catalog.py` reads every `website/image-data/*.json`.
-It prefixes source names with their dataset (`landsat/l2`), so names are
-unique across datasets:
+`scripts/website/build_catalog.py` reads every `website/image-data/*.json`
+and keeps the products that have a tile API collection:
 
 ::: code-group
 <<< @/../scripts/website/build_catalog.py#load-and-resolve [scripts/website/build_catalog.py#load-and-resolve]
 :::
+
+For each it writes what the website needs and nothing it does not (no
+sources, no render specs):
+
+::: code-group
+<<< @/../scripts/website/build_catalog.py#collections [scripts/website/build_catalog.py#collections]
+:::
+
+- **`collection`**: the tile API collection (`COLLECTIONS`).
+- **Tiling**: `tile_size` and `smooth` of XYZ sources (street maps,
+  Planet); `max_zoom`, the deepest zoom whose tile pixels are as fine as the
+  source's (`max_tile_zoom`).
+- **Key**: the colorbar of the first `colormap` layer, unless the provider
+  chooses the colors (`PROVIDER_COLORS`: Esri's shaded relief), where
+  `key_note` says so instead. `attribution` from the sources.
+- **Time**: the dataset's time spec, with what the browser asks itself:
+  a STAC search's endpoint, collection and query; ERA5-Land's hours from the
+  tile API; each filter's query `param` (`FILTER_PARAMS`).
+- **`requires`**: only a credential the provider needs from the user
+  (Planet). The API holds every other key itself.
 
 The menu structure is a hand-written tree. Its labels are short because the
 menu shows them under their group names:
@@ -189,14 +220,15 @@ menu shows them under their group names:
 <<< @/../scripts/website/build_catalog.py#tree [scripts/website/build_catalog.py#tree]
 :::
 
-Products not built (missing JSON) are left out, along with groups that end
-up empty, so a partial build still gives a working site. Built products
-missing from `TREE` appear under "Other". The output:
+Products not built (missing JSON) or without a collection are left out,
+along with groups that end up empty, so a partial build still gives a
+working site. Built products missing from `TREE` appear under "Other". The
+output:
 
 ::: code-group
 <<< @/../scripts/website/build_catalog.py#catalog-json [scripts/website/build_catalog.py#catalog-json]
 :::
 
-`catalog.json` holds the CRS, the extent of the Greater New Haven view,
-every source, and the tree with each product's layers inlined. The website reads nothing else at start-up. See
+`catalog.json` holds the CRS, the extent of the Greater New Haven view and
+the tree of products. The website reads nothing else at start-up. See
 [Catalog and coordinates](/website/catalog).

@@ -7,8 +7,9 @@ import { readFileSync } from "node:fs";
 
 const COLUMNS = {
   settleMs: ["time to settle", (v) => `${(v / 1000).toFixed(2)} s`],
-  cogRequests: ["COG requests", (v) => v.toFixed(0)],
-  cogBytes: ["COG bytes", (v) => `${(v / 1e6).toFixed(2)} MB`],
+  dataRequests: ["data requests", (v) => v.toFixed(0)],
+  dataBytes: ["data bytes", (v) => `${(v / 1e6).toFixed(2)} MB`],
+  hosts: ["data hosts", (v) => v.toFixed(0)],
   blockingMs: ["main-thread blocking", (v) => `${v.toFixed(0)} ms`],
   frameP50: ["frame p50", (v) => `${v.toFixed(0)} ms`],
   frameP95: ["frame p95", (v) => `${v.toFixed(0)} ms`],

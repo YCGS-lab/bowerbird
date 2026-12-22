@@ -10,18 +10,15 @@ DOM code, so this page is short.
 ([Where the website runs, and credentials](./time#where-the-website-runs-and-credentials)).
 It then loads the catalog and shows a message with instructions if the
 catalog is missing or empty. It reads the selected place from the URL
-(`Place`, [Place search](./search)), creates the Viewer, the Grid, the
-Animation and the ICESat-2 tool, restores the state from the URL, and shows
-the right tab.
+(`Place`, [Place search](./search)), creates the Viewer, the Grid and the
+Animation, restores the state from the URL, and shows the right tab.
 
 ::: code-group
-<<< @/../website/js/main.js#cog-opened [website/js/main.js#cog-opened]
+<<< @/../website/js/main.js#credentials-change [website/js/main.js#credentials-change]
 :::
 
-COG layers appear once their file's header has been read
-([Opening COGs](./cog-layers#opening-cogs)). The first listener redraws the
-Viewer, the Grid and the Animation when that happens; the second refreshes
-every map when an API key is entered or cleared.
+Entering or clearing an API key (Planet) refreshes every map: products
+that need it become drawable, or say why they are not.
 
 ## State in the URL <Badge type="warning" text="decision" />
 
@@ -35,12 +32,11 @@ bookmarked or shared:
 
 | Key | Meaning |
 |---|---|
-| `tab=grid` | Grid or animation tab, or a location tool (`icesat2`), open |
+| `tab=grid` | Grid or animation tab open |
 | `loc` | The selected place, unless Greater New Haven: a starred place's id (`donnelly`), `none`, or `<name>\|<w,s,e,n>\|<lon,lat>` for a searched one ([Place search](./search)) |
 | `a`, `b`, `mode` | Viewer image A, comparison image B, and mode (swipe, opacity, spy) |
 | `cols`, `g` | Grid columns and the images in its slots, `\|`-separated, empty for empty slots |
 | `anim`, `from`, `to` | Animation tab: image and date range |
-| `beam` | ICESat-2 tool: `<line>@<pos>[@<basemap>]`, the sample line, the position along it in meters, and the basemap unless the default (`2@3500@ct-ortho-2023`) |
 
 Images carry their time: `landsat/truecolor@2026-06-01..2026-08-31;px=median;cc=30`
 (timestep, optional end of a window, options and filters that differ from
@@ -104,9 +100,9 @@ labeled "pre-built, Greater New Haven" (`TREE` in
 ## Markup and styles <Badge type="tip" text="standard" />
 
 `index.html` holds the static layout: a skip link to the main content; the
-header with the Bowerbird name, the tabs, the place search, the location
-tools menu and the Credentials button; the panels of the Viewer, the Grid,
-the Animation and the ICESat-2 tool; the footer (the Keyboard shortcuts
+header with the Bowerbird name, the tabs, the place search and the
+Credentials button; the panels of the Viewer, the Grid and the Animation;
+the footer (the Keyboard shortcuts
 button and Yale's required links; `main.js` sets the copyright year); the
 grid canvas; the picker popup; and the Keyboard shortcuts and Credentials
 dialogs. It loads the Yale webfonts, the stylesheet, and one module script;

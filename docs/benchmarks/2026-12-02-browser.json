@@ -1,0 +1,1732 @@
+{
+ "runs": 3,
+ "latency": 0,
+ "sites": {
+  "prod": "https://d3eu3eflreofpm.cloudfront.net/",
+  "dev": "https://d18j0j0n5yvo0k.cloudfront.net/"
+ },
+ "results": {
+  "payload": {
+   "prod": {
+    "median": {
+     "files": 18,
+     "bytes": 1647344,
+     "gzipBytes": 503692
+    },
+    "runs": [
+     {
+      "files": 18,
+      "bytes": 1647344,
+      "gzipBytes": 503692
+     },
+     {
+      "files": 18,
+      "bytes": 1647344,
+      "gzipBytes": 503692
+     },
+     {
+      "files": 18,
+      "bytes": 1647344,
+      "gzipBytes": 503692
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "files": 14,
+     "bytes": 1199177,
+     "gzipBytes": 346426
+    },
+    "runs": [
+     {
+      "files": 14,
+      "bytes": 1199177,
+      "gzipBytes": 346426
+     },
+     {
+      "files": 14,
+      "bytes": 1199177,
+      "gzipBytes": 346426
+     },
+     {
+      "files": 14,
+      "bytes": 1199177,
+      "gzipBytes": 346426
+     }
+    ]
+   }
+  },
+  "load:landsat/truecolor@2024-08-27": {
+   "prod": {
+    "median": {
+     "settleMs": 6025.899999976158,
+     "dataRequests": 5,
+     "dataBytes": 4464661,
+     "hosts": 1,
+     "longTasks": 3,
+     "blockingMs": 1276
+    },
+    "runs": [
+     {
+      "settleMs": 6919.5,
+      "dataRequests": 5,
+      "dataBytes": 4464661,
+      "hosts": 1,
+      "longTasks": 3,
+      "blockingMs": 1127
+     },
+     {
+      "settleMs": 6025.899999976158,
+      "dataRequests": 5,
+      "dataBytes": 4464679,
+      "hosts": 1,
+      "longTasks": 3,
+      "blockingMs": 1276
+     },
+     {
+      "settleMs": 5819,
+      "dataRequests": 4,
+      "dataBytes": 4333135,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 1278
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 4627.5,
+     "dataRequests": 3,
+     "dataBytes": 257668,
+     "hosts": 2,
+     "longTasks": 2,
+     "blockingMs": 1192
+    },
+    "runs": [
+     {
+      "settleMs": 4627.5,
+      "dataRequests": 3,
+      "dataBytes": 257658,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1192
+     },
+     {
+      "settleMs": 4312.5,
+      "dataRequests": 3,
+      "dataBytes": 257669,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1218
+     },
+     {
+      "settleMs": 4661.799999952316,
+      "dataRequests": 3,
+      "dataBytes": 257668,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1100
+     }
+    ]
+   }
+  },
+  "zoom:landsat/truecolor@2024-08-27": {
+   "prod": {
+    "median": {
+     "settleMs": 105.59999978542328,
+     "dataRequests": 0,
+     "dataBytes": 0,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 106.10000014305115,
+      "dataRequests": 1,
+      "dataBytes": 131504,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 104.39999997615814,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 105.59999978542328,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 104.19999980926514,
+     "dataRequests": 1,
+     "dataBytes": 131505,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 103.80000007152557,
+      "dataRequests": 1,
+      "dataBytes": 131534,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 104.19999980926514,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 109.10000002384186,
+      "dataRequests": 1,
+      "dataBytes": 131505,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   }
+  },
+  "pan:landsat/truecolor@2024-08-27": {
+   "prod": {
+    "median": {
+     "settleMs": 27,
+     "frames": 272,
+     "frameP50": 16.69999999999891,
+     "frameP95": 16.799999999999272,
+     "frameMax": 16.80000000000109,
+     "dataRequests": 1,
+     "dataBytes": 130658,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 27,
+      "frames": 273,
+      "frameP50": 16.69999999999891,
+      "frameP95": 16.799999999999272,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 2,
+      "dataBytes": 262153,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.199999928474426,
+      "frames": 271,
+      "frameP50": 16.69999999999891,
+      "frameP95": 16.799999999999272,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 1,
+      "dataBytes": 130658,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 27.600000023841858,
+      "frames": 272,
+      "frameP50": 16.69999999999891,
+      "frameP95": 16.799999999999272,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 1,
+      "dataBytes": 130640,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 25.600000023841858,
+     "frames": 271,
+     "frameP50": 16.699999999999818,
+     "frameP95": 16.700000000000728,
+     "frameMax": 16.80000000000109,
+     "dataRequests": 3,
+     "dataBytes": 392810,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 25.200000047683716,
+      "frames": 271,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 3,
+      "dataBytes": 392845,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 25.600000023841858,
+      "frames": 271,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.799999999999272,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 3,
+      "dataBytes": 392810,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.100000023841858,
+      "frames": 271,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 3,
+      "dataBytes": 392802,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   }
+  },
+  "load:nisar-gcov/balanced@2026-07-17": {
+   "prod": {
+    "median": {
+     "settleMs": 7050.600000023842,
+     "dataRequests": 9,
+     "dataBytes": 25296615,
+     "hosts": 2,
+     "longTasks": 2,
+     "blockingMs": 1097
+    },
+    "runs": [
+     {
+      "settleMs": 9586.100000023842,
+      "dataRequests": 9,
+      "dataBytes": 25296723,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1178
+     },
+     {
+      "settleMs": 7050.600000023842,
+      "dataRequests": 9,
+      "dataBytes": 25295965,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1097
+     },
+     {
+      "settleMs": 6173,
+      "dataRequests": 9,
+      "dataBytes": 25296615,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 988
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 3520.2000000476837,
+     "dataRequests": 9,
+     "dataBytes": 3479480,
+     "hosts": 2,
+     "longTasks": 2,
+     "blockingMs": 1176
+    },
+    "runs": [
+     {
+      "settleMs": 3520.2000000476837,
+      "dataRequests": 9,
+      "dataBytes": 5563489,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1176
+     },
+     {
+      "settleMs": 3274.5,
+      "dataRequests": 9,
+      "dataBytes": 3479480,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1254
+     },
+     {
+      "settleMs": 3992.6999999284744,
+      "dataRequests": 9,
+      "dataBytes": 2780617,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1102
+     }
+    ]
+   }
+  },
+  "zoom:nisar-gcov/balanced@2026-07-17": {
+   "prod": {
+    "median": {
+     "settleMs": 3439.9000000953674,
+     "dataRequests": 9,
+     "dataBytes": 25292990,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 3534.9999997615814,
+      "dataRequests": 9,
+      "dataBytes": 25293463,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 3439.9000000953674,
+      "dataRequests": 9,
+      "dataBytes": 25292990,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 3417.1999999284744,
+      "dataRequests": 9,
+      "dataBytes": 25292314,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 548.6999999284744,
+     "dataRequests": 9,
+     "dataBytes": 3190966,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 688.1000000238419,
+      "dataRequests": 9,
+      "dataBytes": 3191516,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 548.6999999284744,
+      "dataRequests": 9,
+      "dataBytes": 3190966,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 530.3999998569489,
+      "dataRequests": 9,
+      "dataBytes": 1253545,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   }
+  },
+  "pan:nisar-gcov/balanced@2026-07-17": {
+   "prod": {
+    "median": {
+     "settleMs": 27.399999976158142,
+     "frames": 270,
+     "frameP50": 16.69999999999891,
+     "frameP95": 16.799999999999272,
+     "frameMax": 16.80000000000109,
+     "dataRequests": 0,
+     "dataBytes": 0,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 27.200000047683716,
+      "frames": 270,
+      "frameP50": 16.69999999999891,
+      "frameP95": 16.799999999999272,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 28,
+      "frames": 270,
+      "frameP50": 16.69999999999891,
+      "frameP95": 16.799999999999272,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 27.399999976158142,
+      "frames": 270,
+      "frameP50": 16.69999999999891,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 27.799999952316284,
+     "frames": 270,
+     "frameP50": 16.699999999999818,
+     "frameP95": 16.700000000000728,
+     "frameMax": 16.80000000000109,
+     "dataRequests": 1,
+     "dataBytes": 91015,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 27.799999952316284,
+      "frames": 271,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.800000000000182,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 1,
+      "dataBytes": 91015,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 27.899999976158142,
+      "frames": 268,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 50,
+      "dataRequests": 1,
+      "dataBytes": 91881,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.899999976158142,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 1,
+      "dataBytes": 90972,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   }
+  },
+  "load:smap/sm_rootzone@2026-07-30T15:00Z": {
+   "prod": {
+    "median": {
+     "settleMs": 10019.799999952316,
+     "dataRequests": 2,
+     "dataBytes": 2604663,
+     "hosts": 2,
+     "longTasks": 2,
+     "blockingMs": 1198
+    },
+    "runs": [
+     {
+      "settleMs": 10019.799999952316,
+      "dataRequests": 1,
+      "dataBytes": 499969,
+      "hosts": 1,
+      "longTasks": 3,
+      "blockingMs": 1198
+     },
+     {
+      "settleMs": 19241.200000047684,
+      "dataRequests": 2,
+      "dataBytes": 2604663,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1209
+     },
+     {
+      "settleMs": 4717.700000047684,
+      "dataRequests": 2,
+      "dataBytes": 2605324,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1184
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 3841.4000000953674,
+     "dataRequests": 2,
+     "dataBytes": 592173,
+     "hosts": 2,
+     "longTasks": 2,
+     "blockingMs": 1399
+    },
+    "runs": [
+     {
+      "settleMs": 13899.5,
+      "dataRequests": 2,
+      "dataBytes": 592173,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1256
+     },
+     {
+      "settleMs": 3841.4000000953674,
+      "dataRequests": 2,
+      "dataBytes": 591609,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1399
+     },
+     {
+      "settleMs": 3438.399999976158,
+      "dataRequests": 2,
+      "dataBytes": 594969,
+      "hosts": 2,
+      "longTasks": 2,
+      "blockingMs": 1457
+     }
+    ]
+   }
+  },
+  "zoom:smap/sm_rootzone@2026-07-30T15:00Z": {
+   "prod": {
+    "median": {
+     "settleMs": 104.19999992847443,
+     "dataRequests": 0,
+     "dataBytes": 0,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 104.19999992847443,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 105.59999990463257,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 103.90000009536743,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 104.80000007152557,
+     "dataRequests": 0,
+     "dataBytes": 0,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 103.09999978542328,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 105.700000166893,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 104.80000007152557,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   }
+  },
+  "pan:smap/sm_rootzone@2026-07-30T15:00Z": {
+   "prod": {
+    "median": {
+     "settleMs": 27,
+     "frames": 271,
+     "frameP50": 16.699999999999818,
+     "frameP95": 16.700000000000728,
+     "frameMax": 16.80000000000109,
+     "dataRequests": 1,
+     "dataBytes": 501168,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 27.200000047683716,
+      "frames": 272,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.799999999999272,
+      "frameMax": 16.800000000000182,
+      "dataRequests": 1,
+      "dataBytes": 502914,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 27,
+      "frames": 271,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 1,
+      "dataBytes": 501168,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.399999976158142,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 26.399999976158142,
+     "frames": 271,
+     "frameP50": 16.699999999999818,
+     "frameP95": 16.799999999999272,
+     "frameMax": 16.80000000000109,
+     "dataRequests": 1,
+     "dataBytes": 503008,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 26.200000047683716,
+      "frames": 271,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.799999999999272,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 1,
+      "dataBytes": 503008,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.399999976158142,
+      "frames": 271,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.799999999999272,
+      "frameMax": 33.30000000000018,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 27.600000023841858,
+      "frames": 271,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 1,
+      "dataBytes": 504961,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   }
+  },
+  "load:3dep/hillshade": {
+   "prod": {
+    "median": {
+     "settleMs": 2119.2999999523163,
+     "dataRequests": 8,
+     "dataBytes": 13136445,
+     "hosts": 1,
+     "longTasks": 2,
+     "blockingMs": 828
+    },
+    "runs": [
+     {
+      "settleMs": 7259.899999976158,
+      "dataRequests": 8,
+      "dataBytes": 13136585,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 853
+     },
+     {
+      "settleMs": 2079.6999999284744,
+      "dataRequests": 8,
+      "dataBytes": 13136445,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 828
+     },
+     {
+      "settleMs": 2119.2999999523163,
+      "dataRequests": 8,
+      "dataBytes": 13136236,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 760
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 1578.7999999523163,
+     "dataRequests": 8,
+     "dataBytes": 615663,
+     "hosts": 1,
+     "longTasks": 2,
+     "blockingMs": 813
+    },
+    "runs": [
+     {
+      "settleMs": 1578.7999999523163,
+      "dataRequests": 8,
+      "dataBytes": 625660,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 813
+     },
+     {
+      "settleMs": 1497,
+      "dataRequests": 8,
+      "dataBytes": 512194,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 818
+     },
+     {
+      "settleMs": 1666.5,
+      "dataRequests": 8,
+      "dataBytes": 615663,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 667
+     }
+    ]
+   }
+  },
+  "zoom:3dep/hillshade": {
+   "prod": {
+    "median": {
+     "settleMs": 30027.100000023842,
+     "dataRequests": 43,
+     "dataBytes": 70607611,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 65556.10000002384,
+      "dataRequests": 40,
+      "dataBytes": 65687896,
+      "hosts": 0,
+      "longTasks": 1,
+      "blockingMs": 6
+     },
+     {
+      "settleMs": 30027.100000023842,
+      "dataRequests": 43,
+      "dataBytes": 70611622,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 5840.200000166893,
+      "dataRequests": 43,
+      "dataBytes": 70607611,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 4801.199999928474,
+     "dataRequests": 43,
+     "dataBytes": 3366331,
+     "hosts": 0,
+     "longTasks": 1,
+     "blockingMs": 6
+    },
+    "runs": [
+     {
+      "settleMs": 5320.800000071526,
+      "dataRequests": 43,
+      "dataBytes": 3240477,
+      "hosts": 0,
+      "longTasks": 1,
+      "blockingMs": 6
+     },
+     {
+      "settleMs": 3794.5000001192093,
+      "dataRequests": 43,
+      "dataBytes": 3366331,
+      "hosts": 0,
+      "longTasks": 1,
+      "blockingMs": 6
+     },
+     {
+      "settleMs": 4801.199999928474,
+      "dataRequests": 43,
+      "dataBytes": 3649929,
+      "hosts": 0,
+      "longTasks": 1,
+      "blockingMs": 9
+     }
+    ]
+   }
+  },
+  "pan:3dep/hillshade": {
+   "prod": {
+    "median": {
+     "settleMs": 26.90000009536743,
+     "frames": 270,
+     "frameP50": 16.699999999999818,
+     "frameP95": 16.799999999999272,
+     "frameMax": 16.800000000000182,
+     "dataRequests": 4,
+     "dataBytes": 6569160,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 14033,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.799999999999272,
+      "frameMax": 16.800000000000182,
+      "dataRequests": 4,
+      "dataBytes": 6569164,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 25.700000047683716,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.800000000000182,
+      "dataRequests": 4,
+      "dataBytes": 6569160,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.90000009536743,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.799999999999272,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 4,
+      "dataBytes": 6568112,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 27.100000023841858,
+     "frames": 270,
+     "frameP50": 16.699999999999818,
+     "frameP95": 16.700000000000728,
+     "frameMax": 16.800000000000182,
+     "dataRequests": 4,
+     "dataBytes": 448231,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 2401.600000023842,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.800000000000182,
+      "dataRequests": 4,
+      "dataBytes": 448248,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.399999976158142,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.800000000000182,
+      "dataRequests": 4,
+      "dataBytes": 448231,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 27.100000023841858,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.799999999999727,
+      "frameMax": 16.800000000000182,
+      "dataRequests": 4,
+      "dataBytes": 318145,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   }
+  },
+  "load:ct-ortho/truecolor@2023": {
+   "prod": {
+    "median": {
+     "settleMs": 2872.100000023842,
+     "dataRequests": 8,
+     "dataBytes": 372169,
+     "hosts": 1,
+     "longTasks": 4,
+     "blockingMs": 1122
+    },
+    "runs": [
+     {
+      "settleMs": 3199.5,
+      "dataRequests": 8,
+      "dataBytes": 372169,
+      "hosts": 1,
+      "longTasks": 3,
+      "blockingMs": 1122
+     },
+     {
+      "settleMs": 2872.100000023842,
+      "dataRequests": 8,
+      "dataBytes": 372178,
+      "hosts": 1,
+      "longTasks": 4,
+      "blockingMs": 1225
+     },
+     {
+      "settleMs": 2554.2999999523163,
+      "dataRequests": 8,
+      "dataBytes": 140088,
+      "hosts": 1,
+      "longTasks": 4,
+      "blockingMs": 933
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 2270.5,
+     "dataRequests": 8,
+     "dataBytes": 374255,
+     "hosts": 1,
+     "longTasks": 2,
+     "blockingMs": 1026
+    },
+    "runs": [
+     {
+      "settleMs": 2270.5,
+      "dataRequests": 8,
+      "dataBytes": 374255,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 927
+     },
+     {
+      "settleMs": 2242.2999999523163,
+      "dataRequests": 8,
+      "dataBytes": 374246,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 1026
+     },
+     {
+      "settleMs": 2368,
+      "dataRequests": 8,
+      "dataBytes": 374257,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 1115
+     }
+    ]
+   }
+  },
+  "zoom:ct-ortho/truecolor@2023": {
+   "prod": {
+    "median": {
+     "settleMs": 2618.9999997615814,
+     "dataRequests": 43,
+     "dataBytes": 2658129,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 3115.0000001192093,
+      "dataRequests": 43,
+      "dataBytes": 2658129,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 2377,
+      "dataRequests": 43,
+      "dataBytes": 2679134,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 2618.9999997615814,
+      "dataRequests": 43,
+      "dataBytes": 2607605,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 772.799999833107,
+     "dataRequests": 43,
+     "dataBytes": 2343852,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 3604.5999999046326,
+      "dataRequests": 43,
+      "dataBytes": 2773005,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 772.799999833107,
+      "dataRequests": 43,
+      "dataBytes": 2343852,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 668.1000000238419,
+      "dataRequests": 43,
+      "dataBytes": 2266023,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   }
+  },
+  "pan:ct-ortho/truecolor@2023": {
+   "prod": {
+    "median": {
+     "settleMs": 26.799999952316284,
+     "frames": 270,
+     "frameP50": 16.699999999999818,
+     "frameP95": 16.799999999999272,
+     "frameMax": 16.80000000000109,
+     "dataRequests": 4,
+     "dataBytes": 210353,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 26,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.799999999999272,
+      "frameMax": 33.40000000000009,
+      "dataRequests": 4,
+      "dataBytes": 210353,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.799999952316284,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.800000000000182,
+      "dataRequests": 4,
+      "dataBytes": 210353,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.799999952316284,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.800000000000182,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 4,
+      "dataBytes": 210353,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 26.700000047683716,
+     "frames": 270,
+     "frameP50": 16.699999999999818,
+     "frameP95": 16.700000000000728,
+     "frameMax": 16.800000000000182,
+     "dataRequests": 4,
+     "dataBytes": 230656,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 26.700000047683716,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.800000000000182,
+      "dataRequests": 4,
+      "dataBytes": 230664,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 27.200000047683716,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.800000000000182,
+      "frameMax": 16.800000000000182,
+      "dataRequests": 4,
+      "dataBytes": 121703,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.200000047683716,
+      "frames": 270,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.800000000000182,
+      "dataRequests": 4,
+      "dataBytes": 230656,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   }
+  },
+  "load:era5-land/t2m@2026-07-20T17:00Z": {
+   "prod": {
+    "median": {
+     "settleMs": null,
+     "dataRequests": 0,
+     "dataBytes": 0,
+     "hosts": 0,
+     "longTasks": 2,
+     "blockingMs": 977
+    },
+    "runs": [
+     {
+      "settleMs": null,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 2,
+      "blockingMs": 1005
+     },
+     {
+      "settleMs": null,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 2,
+      "blockingMs": 977
+     },
+     {
+      "settleMs": null,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 2,
+      "blockingMs": 872
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 2542,
+     "dataRequests": 2,
+     "dataBytes": 29006,
+     "hosts": 1,
+     "longTasks": 2,
+     "blockingMs": 1239
+    },
+    "runs": [
+     {
+      "settleMs": 8666.399999976158,
+      "dataRequests": 2,
+      "dataBytes": 28995,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 1240
+     },
+     {
+      "settleMs": 2542,
+      "dataRequests": 2,
+      "dataBytes": 29006,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 1239
+     },
+     {
+      "settleMs": 2489.6999999284744,
+      "dataRequests": 2,
+      "dataBytes": 29010,
+      "hosts": 1,
+      "longTasks": 2,
+      "blockingMs": 1142
+     }
+    ]
+   }
+  },
+  "zoom:era5-land/t2m@2026-07-20T17:00Z": {
+   "prod": {
+    "median": {
+     "settleMs": 105.40000009536743,
+     "dataRequests": 0,
+     "dataBytes": 0,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 105.59999990463257,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 105.40000009536743,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 104.19999992847443,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 104.5,
+     "dataRequests": 0,
+     "dataBytes": 0,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 104.5,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 104.40000009536743,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 105.69999992847443,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   }
+  },
+  "pan:era5-land/t2m@2026-07-20T17:00Z": {
+   "prod": {
+    "median": {
+     "settleMs": 26.600000023841858,
+     "frames": 270,
+     "frameP50": 16.69999999999709,
+     "frameP95": 16.79999999998836,
+     "frameMax": 16.80000000000291,
+     "dataRequests": 0,
+     "dataBytes": 0,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 26.600000023841858,
+      "frames": 270,
+      "frameP50": 16.69999999999709,
+      "frameP95": 16.70000000001164,
+      "frameMax": 16.80000000000291,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 27.100000023841858,
+      "frames": 270,
+      "frameP50": 16.69999999999709,
+      "frameP95": 16.79999999998836,
+      "frameMax": 33.40000000000873,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.299999952316284,
+      "frames": 270,
+      "frameP50": 16.69999999999709,
+      "frameP95": 16.79999999998836,
+      "frameMax": 16.80000000000291,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 26.5,
+     "frames": 271,
+     "frameP50": 16.699999999999818,
+     "frameP95": 16.799999999999272,
+     "frameMax": 16.800000000000182,
+     "dataRequests": 0,
+     "dataBytes": 0,
+     "hosts": 0,
+     "longTasks": 0,
+     "blockingMs": 0
+    },
+    "runs": [
+     {
+      "settleMs": 26.199999928474426,
+      "frames": 271,
+      "frameP50": 16.69999999999891,
+      "frameP95": 16.799999999999272,
+      "frameMax": 16.80000000000109,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.799999952316284,
+      "frames": 271,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.700000000000728,
+      "frameMax": 16.800000000000182,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     },
+     {
+      "settleMs": 26.5,
+      "frames": 271,
+      "frameP50": 16.699999999999818,
+      "frameP95": 16.800000000000182,
+      "frameMax": 16.800000000000182,
+      "dataRequests": 0,
+      "dataBytes": 0,
+      "hosts": 0,
+      "longTasks": 0,
+      "blockingMs": 0
+     }
+    ]
+   }
+  },
+  "switch": {
+   "prod": {
+    "median": {
+     "settleMs": 7142.900000095367,
+     "dataRequests": 9,
+     "dataBytes": 14833255,
+     "hosts": 0,
+     "longTasks": 1,
+     "blockingMs": 269
+    },
+    "runs": [
+     {
+      "settleMs": 7142.900000095367,
+      "dataRequests": 8,
+      "dataBytes": 14701759,
+      "hosts": 0,
+      "longTasks": 1,
+      "blockingMs": 270
+     },
+     {
+      "settleMs": 4705.800000190735,
+      "dataRequests": 9,
+      "dataBytes": 14833255,
+      "hosts": 0,
+      "longTasks": 1,
+      "blockingMs": 266
+     },
+     {
+      "settleMs": 9990.5,
+      "dataRequests": 9,
+      "dataBytes": 14833307,
+      "hosts": 0,
+      "longTasks": 1,
+      "blockingMs": 269
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 914.1000000238419,
+     "dataRequests": 9,
+     "dataBytes": 649406,
+     "hosts": 0,
+     "longTasks": 2,
+     "blockingMs": 309
+    },
+    "runs": [
+     {
+      "settleMs": 1713.2000000476837,
+      "dataRequests": 9,
+      "dataBytes": 674532,
+      "hosts": 0,
+      "longTasks": 1,
+      "blockingMs": 263
+     },
+     {
+      "settleMs": 910.9000000953674,
+      "dataRequests": 9,
+      "dataBytes": 649406,
+      "hosts": 0,
+      "longTasks": 2,
+      "blockingMs": 338
+     },
+     {
+      "settleMs": 914.1000000238419,
+      "dataRequests": 9,
+      "dataBytes": 647516,
+      "hosts": 0,
+      "longTasks": 2,
+      "blockingMs": 309
+     }
+    ]
+   }
+  },
+  "grid": {
+   "prod": {
+    "median": {
+     "settleMs": 6949.799999952316,
+     "dataRequests": 22,
+     "dataBytes": 13669629,
+     "hosts": 3,
+     "longTasks": 3,
+     "blockingMs": 1719
+    },
+    "runs": [
+     {
+      "settleMs": 24818.600000023842,
+      "dataRequests": 22,
+      "dataBytes": 13437107,
+      "hosts": 3,
+      "longTasks": 3,
+      "blockingMs": 1675
+     },
+     {
+      "settleMs": 6716,
+      "dataRequests": 22,
+      "dataBytes": 13669846,
+      "hosts": 3,
+      "longTasks": 4,
+      "blockingMs": 1719
+     },
+     {
+      "settleMs": 6949.799999952316,
+      "dataRequests": 22,
+      "dataBytes": 13669629,
+      "hosts": 3,
+      "longTasks": 3,
+      "blockingMs": 1808
+     }
+    ]
+   },
+   "dev": {
+    "median": {
+     "settleMs": 2688.600000023842,
+     "dataRequests": 10,
+     "dataBytes": 153058,
+     "hosts": 1,
+     "longTasks": 3,
+     "blockingMs": 1950
+    },
+    "runs": [
+     {
+      "settleMs": 2693.7000000476837,
+      "dataRequests": 10,
+      "dataBytes": 153058,
+      "hosts": 1,
+      "longTasks": 3,
+      "blockingMs": 1958
+     },
+     {
+      "settleMs": 2688.600000023842,
+      "dataRequests": 10,
+      "dataBytes": 153042,
+      "hosts": 1,
+      "longTasks": 3,
+      "blockingMs": 1950
+     },
+     {
+      "settleMs": 2601.899999976158,
+      "dataRequests": 10,
+      "dataBytes": 153061,
+      "hosts": 1,
+      "longTasks": 3,
+      "blockingMs": 1879
+     }
+    ]
+   }
+  }
+ }
+}

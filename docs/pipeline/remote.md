@@ -58,7 +58,8 @@ resulting aliasing; see [Optical imagery](./datasets/optical#naip).
 GIBS as the predefined endpoint (`GIBS_WMS`). No script calls it at present.
 
 ::: tip Same services in the browser
-The website calls the same ArcGIS `exportImage` endpoint itself, tile by
-tile, with the same raw-value parameters. See
-[Image-service layers](/website/image-services).
+Until the tile API, the website called the same ArcGIS `exportImage`
+endpoint itself, tile by tile, with the same raw-value parameters
+([as of bc319a9](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/docs/website/image-services.md)). Its tiles now come from the
+[tile API](/website/tiles).
 :::

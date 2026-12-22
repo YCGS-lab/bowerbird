@@ -4,11 +4,12 @@
 /xarray    titiler.xarray for Zarr / NetCDF by URL, with multi-variable bands
 /cog       titiler.core for Cloud-Optimized GeoTIFFs by URL (allow-listed hosts)
 /cmr       titiler-cmr (NASA CMR granules), when the `cmr` feature is enabled
+/collections, /xyz  the OGC API dispatcher (one URL scheme for every product,
+           rendered server side), when the `ogc` feature is enabled (ogc/router.py)
 """
 
 from __future__ import annotations
 
-import hmac
 import json
 import os
 from dataclasses import dataclass
@@ -26,6 +27,7 @@ from titiler.xarray.dependencies import SelDimStr
 from titiler.xarray.factory import TilerFactory
 
 from . import presets, timeres
+from .edge import EdgeMiddleware
 from .readers import MissingCredentials, MultiVarReader, URLNotAllowed, check_url
 from .router import PresetMiddleware
 from .router import router as presets_router
@@ -62,35 +64,6 @@ def allowed_cog_url(url: Annotated[str, Query(description="Dataset URL (allow-li
 # endregion cog-path
 
 
-# region edge-middleware
-class EdgeMiddleware:
-    """Requests must come through CloudFront (shared secret header), and URLs the
-    app builds (TileJSON) use the CloudFront host rather than API Gateway's."""
-
-    def __init__(self, app: ASGIApp, secret: str | None):
-        self.app, self.secret = app, secret.encode() if secret else None
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-        headers = dict(scope["headers"])
-        if self.secret is not None:
-            if not hmac.compare_digest(headers.get(b"x-origin-verify", b""), self.secret):
-                body = json.dumps({"detail": "Forbidden"}).encode()
-                await send(
-                    {"type": "http.response.start", "status": 403, "headers": [(b"content-type", b"application/json")]}
-                )
-                await send({"type": "http.response.body", "body": body})
-                return
-            if fwd := headers.get(b"x-ycgs-host"):
-                scope = dict(scope)
-                scope["headers"] = [(k, v) for k, v in scope["headers"] if k != b"host"] + [(b"host", fwd)]
-                scope["scheme"] = "https"
-        await self.app(scope, receive, send)
-
-
-# endregion edge-middleware
 
 
 # region create-app
@@ -130,12 +103,38 @@ def create_app() -> FastAPI:
                 ),
             )
 
+    ogc = "ogc" in settings.feature_set
+    if ogc:
+        from fastapi.responses import JSONResponse
+
+        from .ogc import products as ogc_products
+        from .ogc.router import router as ogc_router
+
+        app.include_router(ogc_router)
+
+        @app.exception_handler(ogc_products.ProductError)
+        async def product_error(request, exc: ogc_products.ProductError):
+            return JSONResponse({"detail": exc.detail}, status_code=exc.status, headers={"cache-control": "no-store"})
+
     @app.get("/healthz", tags=["Health"])
     def healthz():
         return {"ok": True, "region": os.environ.get("AWS_REGION"), "features": sorted(settings.feature_set)}
 
     @app.get("/", include_in_schema=False)
     def landing():
+        if ogc:  # OGC API - Common landing page: the public API (ogc/openapi.py)
+            return {
+                "title": "Bowerbird tile API",
+                "description": "Map tiles for every Bowerbird map. Documentation: /docs (OpenAPI 3.1: /openapi.json).",
+                "links": [
+                    {"rel": "self", "href": "/", "type": "application/json"},
+                    {"rel": "service-desc", "href": "/openapi.json",
+                     "type": "application/vnd.oai.openapi+json;version=3.1", "title": "API description"},
+                    {"rel": "service-doc", "href": "/docs", "type": "text/html", "title": "API documentation"},
+                    {"rel": "conformance", "href": "/conformance", "type": "application/json"},
+                    {"rel": "data", "href": "/collections", "type": "application/json", "title": "Collections"},
+                ],
+            }
         return {
             "title": "YCGS titiler",
             "links": {
@@ -150,13 +149,25 @@ def create_app() -> FastAPI:
     # endregion create-app
 
     # region middleware-order
-    # Last added = outermost: Edge -> CORS -> Preset -> CacheControl -> routes.
+    # Last added = outermost: Edge -> CORS -> [OGC] -> Preset -> CacheControl -> routes.
     # Preset sits inside CORS so its own error responses get CORS headers too,
     # and outside CacheControl so its Cache-Control wins.
     app.add_middleware(CacheControlMiddleware, cachecontrol="public, max-age=3600", exclude_path={r"/healthz"})
     app.add_middleware(PresetMiddleware)
+    if ogc:
+        # Outside Preset: tiler-rendered OGC requests become preset requests.
+        from .ogc.router import OGCMiddleware
+
+        hybrid = None
+        if settings.pmtiles_index:
+            from .ogc.hybrid import PMTilesSource
+
+            hybrid = PMTilesSource(settings.pmtiles_index)
+        app.add_middleware(OGCMiddleware, hybrid=hybrid)
     app.add_middleware(
-        CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",")], allow_methods=["GET"]
+        CORSMiddleware,
+        allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
+        allow_methods=["GET", "HEAD"],
     )
     app.add_middleware(EdgeMiddleware, secret=settings.origin_verify)
     # endregion middleware-order

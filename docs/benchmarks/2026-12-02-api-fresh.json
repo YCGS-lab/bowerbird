@@ -1,0 +1,3955 @@
+{
+ "args": {
+  "prod_tiler": "https://d29k98hs02w56h.cloudfront.net",
+  "prod_site": "https://d3eu3eflreofpm.cloudfront.net",
+  "dev_api": "https://dlbhb4lmn9969.cloudfront.net",
+  "dev_site": "https://d18j0j0n5yvo0k.cloudfront.net",
+  "products": "core",
+  "datetime": "fresh",
+  "passes": 2,
+  "out": "/tmp/claude-502/-Users-alexey-shiklomanov--claude-spares-spare-d7EGnK/493c437e-9213-4bfc-aca9-6b8a04a840fa/scratchpad/bench/api-fresh.json"
+ },
+ "results": [
+  {
+   "product": "landsat-truecolor",
+   "deployment": "prod",
+   "pass": 1,
+   "datetime": "2024-09-12",
+   "wall_ms": 24438.748500077054,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 12,
+     "wall_ms": 662.7036249265075
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 12,
+     "wall_ms": 3578.1518750591204
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 3228.9393339306116
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 9,
+     "wall_ms": 2772.385874995962
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 2941.087542101741
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 1645.3476670430973
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.017749960534274578
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 6206.847083056346
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 1525.8894579019397
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.013041077181696892
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 1172.8949169628322
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 702.7909170137718
+    }
+   ],
+   "summary": {
+    "requests": 72,
+    "ok": 55,
+    "failed": 17,
+    "mb": 115.352758,
+    "median_ms": 1355.310416489374,
+    "p90_ms": 2187.8090410027653,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "400": 12,
+    "404": 5,
+    "200": 55
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "landsat-truecolor",
+   "deployment": "prod",
+   "pass": 2,
+   "datetime": "2024-09-12",
+   "wall_ms": 20694.123166962527,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 12,
+     "wall_ms": 608.5704589495435
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 12,
+     "wall_ms": 3143.8804999925196
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 3642.9122500121593
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 9,
+     "wall_ms": 2688.6458329390734
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 3135.510249994695
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 1879.2176250135526
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.012375065125524998
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 1290.3415840119123
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 1549.2283339845017
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.009665964171290398
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 1327.5046249618754
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 1426.6465420369059
+    }
+   ],
+   "summary": {
+    "requests": 72,
+    "ok": 55,
+    "failed": 17,
+    "mb": 115.352758,
+    "median_ms": 1348.477854509838,
+    "p90_ms": 2156.2127080978826,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "400": 12,
+    "404": 5,
+    "200": 55
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "landsat-truecolor",
+   "deployment": "dev",
+   "pass": 1,
+   "datetime": "2024-09-12",
+   "wall_ms": 20102.575083030388,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 12,
+     "wall_ms": 3425.3222920233384
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 12,
+     "wall_ms": 3209.398749982938
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 2468.8847080105916
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 9,
+     "wall_ms": 1900.7622910430655
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 2879.8027499578893
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 1350.051415967755
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.008999952115118504
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 1155.4301669821143
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 1331.805415917188
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.01254095695912838
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 1683.8200419442728
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 696.9452500343323
+    }
+   ],
+   "summary": {
+    "requests": 72,
+    "ok": 60,
+    "failed": 12,
+    "mb": 19.848186,
+    "median_ms": 1265.120895463042,
+    "p90_ms": 2875.895958044566,
+    "cf_hits": 0,
+    "providers": [
+     "pc"
+    ]
+   },
+   "statuses": {
+    "400": 12,
+    "204": 5,
+    "200": 55
+   },
+   "providers_count": {
+    "pc": 72
+   }
+  },
+  {
+   "product": "landsat-truecolor",
+   "deployment": "dev",
+   "pass": 2,
+   "datetime": "2024-09-12",
+   "wall_ms": 3545.762083027512,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 12,
+     "wall_ms": 1020.7996249664575
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 12,
+     "wall_ms": 281.70791699085385
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 467.50095894094557
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 9,
+     "wall_ms": 472.33104205224663
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 502.56475002970546
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 293.39891695417464
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.010875053703784943
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 159.76995893288404
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 148.2282499782741
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.009790994226932526
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 151.56291599851102
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 47.52954200375825
+    }
+   ],
+   "summary": {
+    "requests": 72,
+    "ok": 60,
+    "failed": 12,
+    "mb": 19.848186,
+    "median_ms": 229.94320845464244,
+    "p90_ms": 408.3001249236986,
+    "cf_hits": 60,
+    "providers": [
+     "pc"
+    ]
+   },
+   "statuses": {
+    "400": 12,
+    "204": 5,
+    "200": 55
+   },
+   "providers_count": {
+    "pc": 72
+   }
+  },
+  {
+   "product": "naip-truecolor",
+   "deployment": "prod",
+   "pass": 1,
+   "datetime": "2021",
+   "wall_ms": 13754.168958053924,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 2326.494708075188
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 8,
+     "wall_ms": 1595.9435839904472
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 9,
+     "wall_ms": 2040.5066249659285
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 1996.3022921001539
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 1605.5826250230893
+    },
+    {
+     "name": "pan-1",
+     "tiles": 0,
+     "wall_ms": 0.011665979400277138
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 699.4824589928612
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 752.1563330665231
+    },
+    {
+     "name": "pan-4",
+     "tiles": 0,
+     "wall_ms": 0.008624978363513947
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 935.3687919210643
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 590.7706660218537
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 1209.6697089727968
+    }
+   ],
+   "summary": {
+    "requests": 64,
+    "ok": 64,
+    "failed": 0,
+    "mb": 28.006123,
+    "median_ms": 912.6623545307666,
+    "p90_ms": 1595.734708942473,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 64
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "naip-truecolor",
+   "deployment": "prod",
+   "pass": 2,
+   "datetime": "2021",
+   "wall_ms": 15175.758166005835,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 2994.271791074425
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 8,
+     "wall_ms": 1558.1453749909997
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 9,
+     "wall_ms": 1987.0689159724861
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 1936.6917499573901
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 1650.8044159272686
+    },
+    {
+     "name": "pan-1",
+     "tiles": 0,
+     "wall_ms": 0.012542004697024822
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 668.8482500612736
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 888.8042500475422
+    },
+    {
+     "name": "pan-4",
+     "tiles": 0,
+     "wall_ms": 0.009208102710545063
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 1434.6474159974605
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 819.230749970302
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 1235.4691249784082
+    }
+   ],
+   "summary": {
+    "requests": 64,
+    "ok": 64,
+    "failed": 0,
+    "mb": 28.006123,
+    "median_ms": 940.3192289173603,
+    "p90_ms": 1570.3369160182774,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 64
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "naip-truecolor",
+   "deployment": "dev",
+   "pass": 1,
+   "datetime": "2021",
+   "wall_ms": 15649.313249974512,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 2613.9899169793352
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 8,
+     "wall_ms": 1896.8190420418978
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 9,
+     "wall_ms": 2104.1145840426907
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 1831.7490830086172
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 2472.578249988146
+    },
+    {
+     "name": "pan-1",
+     "tiles": 0,
+     "wall_ms": 0.010999967344105244
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 849.303915980272
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 821.0784159600735
+    },
+    {
+     "name": "pan-4",
+     "tiles": 0,
+     "wall_ms": 0.007333001121878624
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 1035.3316669352353
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 658.717125072144
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 1365.2671249583364
+    }
+   ],
+   "summary": {
+    "requests": 64,
+    "ok": 64,
+    "failed": 0,
+    "mb": 28.006123,
+    "median_ms": 1068.4605830465443,
+    "p90_ms": 1766.662042005919,
+    "cf_hits": 0,
+    "providers": [
+     "pc"
+    ]
+   },
+   "statuses": {
+    "200": 64
+   },
+   "providers_count": {
+    "pc": 64
+   }
+  },
+  {
+   "product": "naip-truecolor",
+   "deployment": "dev",
+   "pass": 2,
+   "datetime": "2021",
+   "wall_ms": 3525.069250026718,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 566.9216660317034
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 8,
+     "wall_ms": 576.6732919728383
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 9,
+     "wall_ms": 699.7668750118464
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 564.0910839429125
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 219.41954200156033
+    },
+    {
+     "name": "pan-1",
+     "tiles": 0,
+     "wall_ms": 0.009334064088761806
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 182.18908307608217
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 113.40387491509318
+    },
+    {
+     "name": "pan-4",
+     "tiles": 0,
+     "wall_ms": 0.011541997082531452
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 105.41183303575963
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 200.60866593848914
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 296.22870800085366
+    }
+   ],
+   "summary": {
+    "requests": 64,
+    "ok": 64,
+    "failed": 0,
+    "mb": 28.006123,
+    "median_ms": 313.8889789697714,
+    "p90_ms": 529.124915949069,
+    "cf_hits": 64,
+    "providers": [
+     "pc"
+    ]
+   },
+   "statuses": {
+    "200": 64
+   },
+   "providers_count": {
+    "pc": 64
+   }
+  },
+  {
+   "product": "3dep-hillshade",
+   "deployment": "prod",
+   "pass": 1,
+   "datetime": "default",
+   "wall_ms": 141430.8215409983,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 9066.723832977004
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 6,
+     "wall_ms": 13285.819750046358
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 8,
+     "wall_ms": 20474.46066699922
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 8,
+     "wall_ms": 21220.976041979156
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 9,
+     "wall_ms": 17119.13954198826
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 14070.640375022776
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 8033.464375068434
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.009541050530970097
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 15255.3181250114
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 16432.349917013198
+    },
+    {
+     "name": "pan-6",
+     "tiles": 0,
+     "wall_ms": 0.01391698606312275
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 6468.865458038636
+    }
+   ],
+   "summary": {
+    "requests": 53,
+    "ok": 50,
+    "failed": 3,
+    "mb": 52.493766,
+    "median_ms": 7211.020583985373,
+    "p90_ms": 15255.178833031096,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 50,
+    "502": 3
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "3dep-hillshade",
+   "deployment": "prod",
+   "pass": 2,
+   "datetime": "default",
+   "wall_ms": 30330.190624925308,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 808.2566659431905
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 6,
+     "wall_ms": 547.9807500960305
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 8,
+     "wall_ms": 7633.579459041357
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 8,
+     "wall_ms": 5308.925290941261
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 9,
+     "wall_ms": 808.4449580637738
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 13337.119167088531
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 655.4963329108432
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.008541042916476727
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 411.22670797631145
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 406.84470906853676
+    },
+    {
+     "name": "pan-6",
+     "tiles": 0,
+     "wall_ms": 0.009874929673969746
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 409.3097089789808
+    }
+   ],
+   "summary": {
+    "requests": 53,
+    "ok": 53,
+    "failed": 0,
+    "mb": 55.643004,
+    "median_ms": 558.6199999088421,
+    "p90_ms": 773.8163749454543,
+    "cf_hits": 49,
+    "providers": []
+   },
+   "statuses": {
+    "200": 53
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "3dep-hillshade",
+   "deployment": "dev",
+   "pass": 1,
+   "datetime": "default",
+   "wall_ms": 16436.043916037306,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 577.1460409741849
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 6,
+     "wall_ms": 172.0921250525862
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 8,
+     "wall_ms": 203.19695898797363
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 8,
+     "wall_ms": 8968.960875063203
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 9,
+     "wall_ms": 5833.6907079210505
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 216.599875013344
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 131.39979203697294
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.008041970431804657
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 112.99412499647588
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 120.57491694577038
+    },
+    {
+     "name": "pan-6",
+     "tiles": 0,
+     "wall_ms": 0.011458061635494232
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 99.08741596154869
+    }
+   ],
+   "summary": {
+    "requests": 53,
+    "ok": 53,
+    "failed": 0,
+    "mb": 5.615221,
+    "median_ms": 148.92824995331466,
+    "p90_ms": 537.7587920520455,
+    "cf_hits": 0,
+    "providers": [
+     "esri"
+    ]
+   },
+   "statuses": {
+    "200": 53
+   },
+   "providers_count": {
+    "esri": 53
+   }
+  },
+  {
+   "product": "3dep-hillshade",
+   "deployment": "dev",
+   "pass": 2,
+   "datetime": "default",
+   "wall_ms": 1525.4495829576626,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 213.5763339465484
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 6,
+     "wall_ms": 292.64245892409235
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 8,
+     "wall_ms": 196.42066699452698
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 8,
+     "wall_ms": 176.8175420584157
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 9,
+     "wall_ms": 138.88929097447544
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 241.62874999456108
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 84.21929203905165
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.011875061318278313
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 64.9538750294596
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 63.239875016734004
+    },
+    {
+     "name": "pan-6",
+     "tiles": 0,
+     "wall_ms": 0.009541050530970097
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 52.71837499458343
+    }
+   ],
+   "summary": {
+    "requests": 53,
+    "ok": 53,
+    "failed": 0,
+    "mb": 5.615221,
+    "median_ms": 143.0132919922471,
+    "p90_ms": 240.49624998588115,
+    "cf_hits": 53,
+    "providers": [
+     "esri"
+    ]
+   },
+   "statuses": {
+    "200": 53
+   },
+   "providers_count": {
+    "esri": 53
+   }
+  },
+  {
+   "product": "ct-ortho-truecolor",
+   "deployment": "prod",
+   "pass": 1,
+   "datetime": "2019",
+   "wall_ms": 7413.888541981578,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 9,
+     "wall_ms": 2055.384707986377
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 12,
+     "wall_ms": 617.5251249223948
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 1685.5367089156061
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 570.0552500784397
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 9,
+     "wall_ms": 253.59504204243422
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 140.14483301434666
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 139.6652499679476
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.011416967026889324
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 665.2164160041139
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 320.65366697497666
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 251.85070896986872
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 711.3192089600489
+    }
+   ],
+   "summary": {
+    "requests": 72,
+    "ok": 72,
+    "failed": 0,
+    "mb": 3.479679,
+    "median_ms": 332.6371459988877,
+    "p90_ms": 1047.1212500706315,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 72
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "ct-ortho-truecolor",
+   "deployment": "prod",
+   "pass": 2,
+   "datetime": "2019",
+   "wall_ms": 5948.664082912728,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 9,
+     "wall_ms": 613.8976670335978
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 12,
+     "wall_ms": 994.8501660255715
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 652.611416997388
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 699.543624999933
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 9,
+     "wall_ms": 711.8899999186397
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 251.4301249757409
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 224.23983400221914
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.010999967344105244
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 253.61875002272427
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 253.82245797663927
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 516.544625046663
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 773.2437920058146
+    }
+   ],
+   "summary": {
+    "requests": 72,
+    "ok": 72,
+    "failed": 0,
+    "mb": 3.479679,
+    "median_ms": 382.37427052808926,
+    "p90_ms": 608.7886670138687,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 72
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "ct-ortho-truecolor",
+   "deployment": "dev",
+   "pass": 1,
+   "datetime": "2019",
+   "wall_ms": 7197.83708290197,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 9,
+     "wall_ms": 958.925083046779
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 12,
+     "wall_ms": 965.3707499383017
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 877.80408305116
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 617.7288750186563
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 9,
+     "wall_ms": 577.875499962829
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 722.3773329751566
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 201.50012499652803
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.009125098586082458
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 295.86241592187434
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 666.0257918993011
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 705.7970829773694
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 608.1922919256613
+    }
+   ],
+   "summary": {
+    "requests": 72,
+    "ok": 72,
+    "failed": 0,
+    "mb": 3.479679,
+    "median_ms": 476.23243753332645,
+    "p90_ms": 646.5649589663371,
+    "cf_hits": 0,
+    "providers": [
+     "esri"
+    ]
+   },
+   "statuses": {
+    "200": 72
+   },
+   "providers_count": {
+    "esri": 72
+   }
+  },
+  {
+   "product": "ct-ortho-truecolor",
+   "deployment": "dev",
+   "pass": 2,
+   "datetime": "2019",
+   "wall_ms": 1165.714249946177,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 9,
+     "wall_ms": 384.8481670720503
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 12,
+     "wall_ms": 135.64412493724376
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 136.53362507466227
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 123.09987505432218
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 9,
+     "wall_ms": 85.8607089612633
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 59.103833977133036
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 49.06633298378438
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.008375034667551517
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 44.959416962228715
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 48.35058399476111
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 47.10650001652539
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 50.774166942574084
+    }
+   ],
+   "summary": {
+    "requests": 72,
+    "ok": 72,
+    "failed": 0,
+    "mb": 3.479679,
+    "median_ms": 55.21006201161072,
+    "p90_ms": 84.9830829538405,
+    "cf_hits": 72,
+    "providers": [
+     "esri"
+    ]
+   },
+   "statuses": {
+    "200": 72
+   },
+   "providers_count": {
+    "esri": 72
+   }
+  },
+  {
+   "product": "ct-lidar-elevation",
+   "deployment": "prod",
+   "pass": 1,
+   "datetime": "2016",
+   "wall_ms": 16772.5922500249,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 6,
+     "wall_ms": 1602.7766660554335
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 8,
+     "wall_ms": 5836.202042060904
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 8,
+     "wall_ms": 2186.024292022921
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 9,
+     "wall_ms": 1466.7584580602124
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 1595.5250830156729
+    },
+    {
+     "name": "pan-1",
+     "tiles": 0,
+     "wall_ms": 0.009833020158112049
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 626.9125830149278
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 823.4097079839557
+    },
+    {
+     "name": "pan-4",
+     "tiles": 0,
+     "wall_ms": 0.010875053703784943
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 500.0830841017887
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 833.9651660062373
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 1297.6727079367265
+    }
+   ],
+   "summary": {
+    "requests": 57,
+    "ok": 57,
+    "failed": 0,
+    "mb": 59.842476,
+    "median_ms": 1072.132540983148,
+    "p90_ms": 2872.1013329923153,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 57
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "ct-lidar-elevation",
+   "deployment": "prod",
+   "pass": 2,
+   "datetime": "2016",
+   "wall_ms": 13309.759416966699,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 6,
+     "wall_ms": 1148.0416659032926
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 8,
+     "wall_ms": 3860.0774171063676
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 8,
+     "wall_ms": 1953.5217910306528
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 9,
+     "wall_ms": 1082.8406660584733
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 1534.511375008151
+    },
+    {
+     "name": "pan-1",
+     "tiles": 0,
+     "wall_ms": 0.00966701190918684
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 692.8777080029249
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 638.1087920162827
+    },
+    {
+     "name": "pan-4",
+     "tiles": 0,
+     "wall_ms": 0.011665979400277138
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 677.0982911111787
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 597.4314169725403
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 1121.9972500111908
+    }
+   ],
+   "summary": {
+    "requests": 57,
+    "ok": 57,
+    "failed": 0,
+    "mb": 59.842476,
+    "median_ms": 836.4889579825103,
+    "p90_ms": 2213.998584076762,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 57
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "ct-lidar-elevation",
+   "deployment": "dev",
+   "pass": 1,
+   "datetime": "2016",
+   "wall_ms": 14240.253625088371,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 6,
+     "wall_ms": 1231.5344579983503
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 8,
+     "wall_ms": 5955.681084073149
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 8,
+     "wall_ms": 1836.716250050813
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 9,
+     "wall_ms": 1174.675542046316
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 1180.2029999671504
+    },
+    {
+     "name": "pan-1",
+     "tiles": 0,
+     "wall_ms": 0.010165967978537083
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 429.30541606619954
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 478.6091659916565
+    },
+    {
+     "name": "pan-4",
+     "tiles": 0,
+     "wall_ms": 0.00958307646214962
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 386.4744999445975
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 356.35549994185567
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 1210.3328329976648
+    }
+   ],
+   "summary": {
+    "requests": 57,
+    "ok": 57,
+    "failed": 0,
+    "mb": 12.368917,
+    "median_ms": 731.3085830537602,
+    "p90_ms": 2207.003916031681,
+    "cf_hits": 0,
+    "providers": [
+     "esri"
+    ]
+   },
+   "statuses": {
+    "200": 57
+   },
+   "providers_count": {
+    "esri": 57
+   }
+  },
+  {
+   "product": "ct-lidar-elevation",
+   "deployment": "dev",
+   "pass": 2,
+   "datetime": "2016",
+   "wall_ms": 2707.69220800139,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 6,
+     "wall_ms": 415.7252499135211
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 8,
+     "wall_ms": 651.7978750634938
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 8,
+     "wall_ms": 248.82229196373373
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 9,
+     "wall_ms": 328.7664169911295
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 430.5452919797972
+    },
+    {
+     "name": "pan-1",
+     "tiles": 0,
+     "wall_ms": 0.013499986380338669
+    },
+    {
+     "name": "pan-2",
+     "tiles": 3,
+     "wall_ms": 175.38000002969056
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 148.91554205678403
+    },
+    {
+     "name": "pan-4",
+     "tiles": 0,
+     "wall_ms": 0.0100000761449337
+    },
+    {
+     "name": "pan-5",
+     "tiles": 3,
+     "wall_ms": 86.81991696357727
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 135.00366697553545
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 85.56429203599691
+    }
+   ],
+   "summary": {
+    "requests": 57,
+    "ok": 57,
+    "failed": 0,
+    "mb": 12.368917,
+    "median_ms": 169.39491708762944,
+    "p90_ms": 401.22491703368723,
+    "cf_hits": 57,
+    "providers": [
+     "esri"
+    ]
+   },
+   "statuses": {
+    "200": 57
+   },
+   "providers_count": {
+    "esri": 57
+   }
+  },
+  {
+   "product": "nisar-balanced",
+   "deployment": "prod",
+   "pass": 1,
+   "datetime": "2026-08-10",
+   "wall_ms": 110716.92016697489,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 12,
+     "wall_ms": 60197.87449995056
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 9,
+     "wall_ms": 18291.45629098639
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 9981.076124939136
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 8,
+     "wall_ms": 5015.571541967802
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 6,
+     "wall_ms": 2935.416292049922
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 2381.5112919546664
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 2266.9807919301093
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.011875061318278313
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 2225.7200410822406
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 1897.88545796182
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 2184.312166995369
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 3337.391583947465
+    }
+   ],
+   "summary": {
+    "requests": 60,
+    "ok": 58,
+    "failed": 2,
+    "mb": 182.459648,
+    "median_ms": 3845.2910415362567,
+    "p90_ms": 23251.143208006397,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 58,
+    "0": 2
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "nisar-balanced",
+   "deployment": "prod",
+   "pass": 2,
+   "datetime": "2026-08-10",
+   "wall_ms": 99318.69000010192,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 12,
+     "wall_ms": 60111.398083972745
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 9,
+     "wall_ms": 12451.268667005934
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 6904.177540913224
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 8,
+     "wall_ms": 4041.912000044249
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 6,
+     "wall_ms": 2779.4768329476938
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 1792.3041669419035
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 2081.92083297763
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.011165975593030453
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 2031.9199590012431
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 2001.703624962829
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 2187.163208029233
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 2933.173958095722
+    }
+   ],
+   "summary": {
+    "requests": 60,
+    "ok": 59,
+    "failed": 1,
+    "mb": 185.605504,
+    "median_ms": 3130.802146042697,
+    "p90_ms": 18523.320832988247,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 59,
+    "0": 1
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "nisar-balanced",
+   "deployment": "dev",
+   "pass": 1,
+   "datetime": "2026-08-10",
+   "wall_ms": 68661.67429101188,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 12,
+     "wall_ms": 15246.849792078137
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 9,
+     "wall_ms": 14912.213834002614
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 12540.082209045067
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 8,
+     "wall_ms": 3999.9830831075087
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 6,
+     "wall_ms": 1538.5369590949267
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 1808.9277499821037
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 1999.6327079134062
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.012375065125524998
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 1617.2095419606194
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 1604.129791026935
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 6160.657624946907
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 7233.099499950185
+    }
+   ],
+   "summary": {
+    "requests": 60,
+    "ok": 60,
+    "failed": 0,
+    "mb": 43.218066,
+    "median_ms": 2905.376562499441,
+    "p90_ms": 12361.484875087626,
+    "cf_hits": 0,
+    "providers": [
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 60
+   },
+   "providers_count": {
+    "tiler": 60
+   }
+  },
+  {
+   "product": "nisar-balanced",
+   "deployment": "dev",
+   "pass": 2,
+   "datetime": "2026-08-10",
+   "wall_ms": 5035.276958020404,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 12,
+     "wall_ms": 840.4458330478519
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 9,
+     "wall_ms": 635.6340410420671
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 975.7226660149172
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 8,
+     "wall_ms": 616.9024159898981
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 6,
+     "wall_ms": 385.82291605416685
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 245.98833394702524
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 219.2829999839887
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.0072499969974160194
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 402.952375006862
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 206.52870798949152
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 201.36991702020168
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 3,
+     "wall_ms": 304.2826669989154
+    }
+   ],
+   "summary": {
+    "requests": 60,
+    "ok": 60,
+    "failed": 0,
+    "mb": 43.218066,
+    "median_ms": 414.7111659985967,
+    "p90_ms": 630.3152500186116,
+    "cf_hits": 60,
+    "providers": [
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 60
+   },
+   "providers_count": {
+    "tiler": 60
+   }
+  },
+  {
+   "product": "smap-rootzone",
+   "deployment": "prod",
+   "pass": 1,
+   "datetime": "2026-07-27T16:30:00Z",
+   "wall_ms": 30189.858332974836,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 4,
+     "wall_ms": 11254.674082971178
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.011292053386569023
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.00200001522898674
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 13984.522165963426
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 6,
+     "wall_ms": 1553.518500062637
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 896.5719999978319
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 840.0350409792736
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.010416959412395954
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 876.4345000963658
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 783.3859169622883
+    },
+    {
+     "name": "pan-6",
+     "tiles": 0,
+     "wall_ms": 0.009582960046827793
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 0,
+     "wall_ms": 0.002040993422269821
+    }
+   ],
+   "summary": {
+    "requests": 30,
+    "ok": 30,
+    "failed": 0,
+    "mb": 62.9184,
+    "median_ms": 1162.3064994928427,
+    "p90_ms": 10825.826416024938,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 30
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "smap-rootzone",
+   "deployment": "prod",
+   "pass": 2,
+   "datetime": "2026-07-27T16:30:00Z",
+   "wall_ms": 6761.255084071308,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 4,
+     "wall_ms": 898.3201669761911
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.012165983207523823
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.0032919924706220627
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 2229.144125012681
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 6,
+     "wall_ms": 1556.370334001258
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 781.6082920180634
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 465.13216593302786
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.010249903425574303
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 494.82195801101625
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 334.9868330406025
+    },
+    {
+     "name": "pan-6",
+     "tiles": 0,
+     "wall_ms": 0.008791917935013771
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 0,
+     "wall_ms": 0.001625041477382183
+    }
+   ],
+   "summary": {
+    "requests": 30,
+    "ok": 30,
+    "failed": 0,
+    "mb": 62.9184,
+    "median_ms": 846.630375017412,
+    "p90_ms": 1553.116500028409,
+    "cf_hits": 30,
+    "providers": []
+   },
+   "statuses": {
+    "200": 30
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "smap-rootzone",
+   "deployment": "dev",
+   "pass": 1,
+   "datetime": "2026-07-27T16:30:00Z",
+   "wall_ms": 20926.12099996768,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 4,
+     "wall_ms": 9571.25600008294
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.00825000461190939
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.0019170111045241356
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 7506.4967080252245
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 6,
+     "wall_ms": 1026.1117910267785
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 837.9274170147255
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 672.8700419189408
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.009458046406507492
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 689.0131250256673
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 622.1937909722328
+    },
+    {
+     "name": "pan-6",
+     "tiles": 0,
+     "wall_ms": 0.008125090971589088
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 0,
+     "wall_ms": 0.0024170149117708206
+    }
+   ],
+   "summary": {
+    "requests": 30,
+    "ok": 30,
+    "failed": 0,
+    "mb": 3.176045,
+    "median_ms": 803.856624988839,
+    "p90_ms": 8026.781957945786,
+    "cf_hits": 0,
+    "providers": [
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 30
+   },
+   "providers_count": {
+    "tiler": 30
+   }
+  },
+  {
+   "product": "smap-rootzone",
+   "deployment": "dev",
+   "pass": 2,
+   "datetime": "2026-07-27T16:30:00Z",
+   "wall_ms": 895.4044160200283,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 4,
+     "wall_ms": 195.18741604406387
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.00995793379843235
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.003374996595084667
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 292.5430000759661
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 6,
+     "wall_ms": 131.70641695614904
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 72.73062493186444
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 77.5382500141859
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.008832896128296852
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 73.83125007618219
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 51.593624986708164
+    },
+    {
+     "name": "pan-6",
+     "tiles": 0,
+     "wall_ms": 0.007500057108700275
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 0,
+     "wall_ms": 0.0032080570235848427
+    }
+   ],
+   "summary": {
+    "requests": 30,
+    "ok": 30,
+    "failed": 0,
+    "mb": 3.176045,
+    "median_ms": 77.00477103935555,
+    "p90_ms": 226.95716691669077,
+    "cf_hits": 30,
+    "providers": [
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 30
+   },
+   "providers_count": {
+    "tiler": 30
+   }
+  },
+  {
+   "product": "chirps-precip",
+   "deployment": "prod",
+   "pass": 1,
+   "datetime": "2026-07-26",
+   "wall_ms": 18660.147042013705,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 4,
+     "wall_ms": 4337.931165937334
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.010917079634964466
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 7378.9195419522
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 6,
+     "wall_ms": 2009.8024170147255
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 8,
+     "wall_ms": 2807.494584005326
+    },
+    {
+     "name": "pan-1",
+     "tiles": 0,
+     "wall_ms": 0.012916047126054764
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 608.6171249626204
+    },
+    {
+     "name": "pan-3",
+     "tiles": 2,
+     "wall_ms": 461.87191701028496
+    },
+    {
+     "name": "pan-4",
+     "tiles": 0,
+     "wall_ms": 0.01116609200835228
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 500.3918750444427
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 554.1597079718485
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 0,
+     "wall_ms": 0.008791917935013771
+    }
+   ],
+   "summary": {
+    "requests": 38,
+    "ok": 34,
+    "failed": 4,
+    "mb": 71.30772,
+    "median_ms": 850.8146665408276,
+    "p90_ms": 3778.6952080205083,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 34,
+    "404": 4
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "chirps-precip",
+   "deployment": "prod",
+   "pass": 2,
+   "datetime": "2026-07-26",
+   "wall_ms": 8480.280124931596,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 4,
+     "wall_ms": 840.9975420217961
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.008916947990655899
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 2464.636250049807
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 6,
+     "wall_ms": 1298.1926249340177
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 8,
+     "wall_ms": 1856.755166896619
+    },
+    {
+     "name": "pan-1",
+     "tiles": 0,
+     "wall_ms": 0.007292022928595543
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 520.3541669761762
+    },
+    {
+     "name": "pan-3",
+     "tiles": 2,
+     "wall_ms": 557.6037499122322
+    },
+    {
+     "name": "pan-4",
+     "tiles": 0,
+     "wall_ms": 0.010792049579322338
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 587.2833749745041
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 353.48600009456277
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 0,
+     "wall_ms": 0.007709022611379623
+    }
+   ],
+   "summary": {
+    "requests": 38,
+    "ok": 34,
+    "failed": 4,
+    "mb": 71.30772,
+    "median_ms": 803.6586454836652,
+    "p90_ms": 1498.799000051804,
+    "cf_hits": 34,
+    "providers": []
+   },
+   "statuses": {
+    "200": 34,
+    "404": 4
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "chirps-precip",
+   "deployment": "dev",
+   "pass": 1,
+   "datetime": "2026-07-26",
+   "wall_ms": 20976.83537506964,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 4,
+     "wall_ms": 6921.412416966632
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.009833020158112049
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 4250.078750075772
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 6,
+     "wall_ms": 1569.5515419356525
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 8,
+     "wall_ms": 6216.588041977957
+    },
+    {
+     "name": "pan-1",
+     "tiles": 0,
+     "wall_ms": 0.0077500008046627045
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 1250.748582999222
+    },
+    {
+     "name": "pan-3",
+     "tiles": 2,
+     "wall_ms": 267.8009580122307
+    },
+    {
+     "name": "pan-4",
+     "tiles": 0,
+     "wall_ms": 0.009915907867252827
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 278.7325840909034
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 221.61200002301484
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 0,
+     "wall_ms": 0.01958396751433611
+    }
+   ],
+   "summary": {
+    "requests": 38,
+    "ok": 38,
+    "failed": 0,
+    "mb": 1.604706,
+    "median_ms": 627.3478750372306,
+    "p90_ms": 6215.401540976018,
+    "cf_hits": 0,
+    "providers": [
+     "none",
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 34,
+    "204": 4
+   },
+   "providers_count": {
+    "tiler": 34,
+    "none": 4
+   }
+  },
+  {
+   "product": "chirps-precip",
+   "deployment": "dev",
+   "pass": 2,
+   "datetime": "2026-07-26",
+   "wall_ms": 629.9305829452351,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 4,
+     "wall_ms": 159.75824999623
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.009292038157582283
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 12,
+     "wall_ms": 156.31108393426985
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 6,
+     "wall_ms": 76.08666690066457
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 8,
+     "wall_ms": 63.937250059098005
+    },
+    {
+     "name": "pan-1",
+     "tiles": 0,
+     "wall_ms": 0.008416944183409214
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 34.91883398965001
+    },
+    {
+     "name": "pan-3",
+     "tiles": 2,
+     "wall_ms": 53.666042047552764
+    },
+    {
+     "name": "pan-4",
+     "tiles": 0,
+     "wall_ms": 0.010332907550036907
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 47.497833031229675
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 37.46816702187061
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 0,
+     "wall_ms": 0.009165960364043713
+    }
+   ],
+   "summary": {
+    "requests": 38,
+    "ok": 38,
+    "failed": 0,
+    "mb": 1.604706,
+    "median_ms": 54.46570797357708,
+    "p90_ms": 124.68324997462332,
+    "cf_hits": 38,
+    "providers": [
+     "none",
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 34,
+    "204": 4
+   },
+   "providers_count": {
+    "tiler": 34,
+    "none": 4
+   }
+  },
+  {
+   "product": "viirs-lst",
+   "deployment": "prod",
+   "pass": 1,
+   "datetime": "2026-05-31",
+   "wall_ms": 37206.15950005595,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 15102.967750048265
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.011292053386569023
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.003500026650726795
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 6,
+     "wall_ms": 3602.008083020337
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 8,
+     "wall_ms": 5045.251999981701
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 1944.0922499634326
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.010541989468038082
+    },
+    {
+     "name": "pan-3",
+     "tiles": 2,
+     "wall_ms": 946.3319170754403
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 961.5986669668928
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.007417052984237671
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 921.7637500260025
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 8681.286833016202
+    }
+   ],
+   "summary": {
+    "requests": 32,
+    "ok": 32,
+    "failed": 0,
+    "mb": 67.11296,
+    "median_ms": 2103.05791645078,
+    "p90_ms": 9650.966249988414,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 32
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "viirs-lst",
+   "deployment": "prod",
+   "pass": 2,
+   "datetime": "2026-05-31",
+   "wall_ms": 7551.165875047445,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 1644.1147500881925
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.015500001609325409
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.003625056706368923
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 6,
+     "wall_ms": 1181.2700839946046
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 8,
+     "wall_ms": 1747.305458993651
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 969.0062080044299
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.005708076059818268
+    },
+    {
+     "name": "pan-3",
+     "tiles": 2,
+     "wall_ms": 623.5377079574391
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 489.36174996197224
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.005875015631318092
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 508.44287499785423
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 387.29633297771215
+    }
+   ],
+   "summary": {
+    "requests": 32,
+    "ok": 32,
+    "failed": 0,
+    "mb": 67.11296,
+    "median_ms": 1071.7084375210106,
+    "p90_ms": 1336.9799590436742,
+    "cf_hits": 32,
+    "providers": []
+   },
+   "statuses": {
+    "200": 32
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "viirs-lst",
+   "deployment": "dev",
+   "pass": 1,
+   "datetime": "2026-05-31",
+   "wall_ms": 40781.34324995335,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 17836.080292006955
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.006041955202817917
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.001249951310455799
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 6,
+     "wall_ms": 4657.988166087307
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 8,
+     "wall_ms": 3402.8064579470083
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 1605.848209001124
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.012375065125524998
+    },
+    {
+     "name": "pan-3",
+     "tiles": 2,
+     "wall_ms": 1800.512208021246
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 692.7494999254122
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.012249918654561043
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 657.6540840324014
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 10127.44625005871
+    }
+   ],
+   "summary": {
+    "requests": 32,
+    "ok": 32,
+    "failed": 0,
+    "mb": 3.890981,
+    "median_ms": 1875.626562454272,
+    "p90_ms": 10048.595999949612,
+    "cf_hits": 0,
+    "providers": [
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 32
+   },
+   "providers_count": {
+    "tiler": 32
+   }
+  },
+  {
+   "product": "viirs-lst",
+   "deployment": "dev",
+   "pass": 2,
+   "datetime": "2026-05-31",
+   "wall_ms": 858.9128749445081,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 250.33958291169256
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.011124997399747372
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.0031670788303017616
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 6,
+     "wall_ms": 139.38079203944653
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 8,
+     "wall_ms": 262.4572920612991
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 44.708166969940066
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.00758306123316288
+    },
+    {
+     "name": "pan-3",
+     "tiles": 2,
+     "wall_ms": 37.44566603563726
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 40.53275007754564
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.010124989785254002
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 39.198707905597985
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 44.60475000087172
+    }
+   ],
+   "summary": {
+    "requests": 32,
+    "ok": 32,
+    "failed": 0,
+    "mb": 3.890981,
+    "median_ms": 71.88062451314181,
+    "p90_ms": 209.06970894429833,
+    "cf_hits": 32,
+    "providers": [
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 32
+   },
+   "providers_count": {
+    "tiler": 32
+   }
+  },
+  {
+   "product": "goes-lst",
+   "deployment": "prod",
+   "pass": 1,
+   "datetime": "2026-05-31T18:00:00Z",
+   "wall_ms": 16582.229957915843,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 12837.565874913707
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.007500057108700275
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.001959037035703659
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 0,
+     "wall_ms": 0.0014998950064182281
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 6,
+     "wall_ms": 2430.9892499586567
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 656.756917014718
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 145.27908305171877
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.013750046491622925
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 136.02849992457777
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 125.27845904696733
+    },
+    {
+     "name": "pan-6",
+     "tiles": 0,
+     "wall_ms": 0.012041069567203522
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 4,
+     "wall_ms": 249.64345793705434
+    }
+   ],
+   "summary": {
+    "requests": 26,
+    "ok": 13,
+    "failed": 13,
+    "mb": 40.896792,
+    "median_ms": 1285.6344795436598,
+    "p90_ms": 4359.477249905467,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 13,
+    "404": 13
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "goes-lst",
+   "deployment": "prod",
+   "pass": 2,
+   "datetime": "2026-05-31T18:00:00Z",
+   "wall_ms": 4887.207416002639,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 1761.6731660673395
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.011791940778493881
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.0034580007195472717
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 0,
+     "wall_ms": 0.0025420449674129486
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 6,
+     "wall_ms": 1648.5286250244826
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 835.4282500222325
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 138.02712492179126
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.010916031897068024
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 135.12166705913842
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 234.797167009674
+    },
+    {
+     "name": "pan-6",
+     "tiles": 0,
+     "wall_ms": 0.013583921827375889
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 4,
+     "wall_ms": 132.95966701116413
+    }
+   ],
+   "summary": {
+    "requests": 26,
+    "ok": 13,
+    "failed": 13,
+    "mb": 40.896792,
+    "median_ms": 540.0986665044911,
+    "p90_ms": 1630.1853749901056,
+    "cf_hits": 13,
+    "providers": []
+   },
+   "statuses": {
+    "200": 13,
+    "404": 13
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "goes-lst",
+   "deployment": "dev",
+   "pass": 1,
+   "datetime": "2026-05-31T18:00:00Z",
+   "wall_ms": 3761.652374989353,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 2906.9445410277694
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.011665979400277138
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.0032921088859438896
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 0,
+     "wall_ms": 0.0024170149117708206
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 6,
+     "wall_ms": 469.97537498828024
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 71.3649169774726
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 92.69187494646758
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.015083001926541328
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 70.70945797022432
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 79.10633296705782
+    },
+    {
+     "name": "pan-6",
+     "tiles": 0,
+     "wall_ms": 0.011666910722851753
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 4,
+     "wall_ms": 70.59208408463746
+    }
+   ],
+   "summary": {
+    "requests": 26,
+    "ok": 26,
+    "failed": 0,
+    "mb": 1.309379,
+    "median_ms": 234.08872948493809,
+    "p90_ms": 2839.331667055376,
+    "cf_hits": 0,
+    "providers": [
+     "none",
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 12,
+    "204": 14
+   },
+   "providers_count": {
+    "tiler": 12,
+    "none": 14
+   }
+  },
+  {
+   "product": "goes-lst",
+   "deployment": "dev",
+   "pass": 2,
+   "datetime": "2026-05-31T18:00:00Z",
+   "wall_ms": 634.2944169882685,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 346.25016700010747
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.009916955605149269
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.003374996595084667
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 0,
+     "wall_ms": 0.001999898813664913
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 6,
+     "wall_ms": 92.40412502549589
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 37.09129197522998
+    },
+    {
+     "name": "pan-2",
+     "tiles": 2,
+     "wall_ms": 38.40979200322181
+    },
+    {
+     "name": "pan-3",
+     "tiles": 0,
+     "wall_ms": 0.008582952432334423
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 39.737624931149185
+    },
+    {
+     "name": "pan-5",
+     "tiles": 2,
+     "wall_ms": 39.16816704440862
+    },
+    {
+     "name": "pan-6",
+     "tiles": 0,
+     "wall_ms": 0.010499963536858559
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 4,
+     "wall_ms": 40.99495802074671
+    }
+   ],
+   "summary": {
+    "requests": 26,
+    "ok": 26,
+    "failed": 0,
+    "mb": 1.309379,
+    "median_ms": 41.89091647276655,
+    "p90_ms": 321.05212507303804,
+    "cf_hits": 26,
+    "providers": [
+     "none",
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 12,
+    "204": 14
+   },
+   "providers_count": {
+    "tiler": 12,
+    "none": 14
+   }
+  },
+  {
+   "product": "viirs-nightlights",
+   "deployment": "prod",
+   "pass": 1,
+   "datetime": "2024",
+   "wall_ms": 44808.260374935344,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 16977.383750025183
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.005958951078355312
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.0019170111045241356
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 6899.734999984503
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 6674.106375081465
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 4395.16391698271
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.008458038792014122
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 1332.9537080135196
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 2367.486875038594
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.009292038157582283
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 1392.2842920292169
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 4768.150917021558
+    }
+   ],
+   "summary": {
+    "requests": 46,
+    "ok": 46,
+    "failed": 0,
+    "mb": 192.943872,
+    "median_ms": 2832.137416990008,
+    "p90_ms": 9838.093166006729,
+    "cf_hits": 0,
+    "providers": []
+   },
+   "statuses": {
+    "200": 46
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "viirs-nightlights",
+   "deployment": "prod",
+   "pass": 2,
+   "datetime": "2024",
+   "wall_ms": 16916.444791015238,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 3073.3968330314383
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.011041993275284767
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.0034170225262641907
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 4206.474457983859
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 4173.886833013967
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 1468.8272919738665
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.009874929673969746
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 1194.158707978204
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 1043.6830000253394
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.013165990822017193
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 1054.7321250196546
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 700.2967919688672
+    }
+   ],
+   "summary": {
+    "requests": 46,
+    "ok": 46,
+    "failed": 0,
+    "mb": 192.943872,
+    "median_ms": 1995.0596039416268,
+    "p90_ms": 3018.0905839661136,
+    "cf_hits": 46,
+    "providers": []
+   },
+   "statuses": {
+    "200": 46
+   },
+   "providers_count": {}
+  },
+  {
+   "product": "viirs-nightlights",
+   "deployment": "dev",
+   "pass": 1,
+   "datetime": "2024",
+   "wall_ms": 27541.078165988438,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 11741.187957930379
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.009083072654902935
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.0022079329937696457
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 3584.8799999803305
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 3007.7683329582214
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 2369.7321249637753
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.011124997399747372
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 1661.7016249801964
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 657.5305419974029
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.009833020158112049
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 590.9207910299301
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 3927.074959035963
+    }
+   ],
+   "summary": {
+    "requests": 46,
+    "ok": 46,
+    "failed": 0,
+    "mb": 4.618168,
+    "median_ms": 654.3637084541842,
+    "p90_ms": 5185.478167026304,
+    "cf_hits": 0,
+    "providers": [
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 46
+   },
+   "providers_count": {
+    "tiler": 46
+   }
+  },
+  {
+   "product": "viirs-nightlights",
+   "deployment": "dev",
+   "pass": 2,
+   "datetime": "2024",
+   "wall_ms": 998.9186250604689,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 8,
+     "wall_ms": 246.50008301250637
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 0,
+     "wall_ms": 0.010624993592500687
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 0,
+     "wall_ms": 0.0032919924706220627
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 12,
+     "wall_ms": 218.24104199185967
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 12,
+     "wall_ms": 312.08008294925094
+    },
+    {
+     "name": "pan-1",
+     "tiles": 3,
+     "wall_ms": 44.383916072547436
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.009458046406507492
+    },
+    {
+     "name": "pan-3",
+     "tiles": 3,
+     "wall_ms": 51.62629205733538
+    },
+    {
+     "name": "pan-4",
+     "tiles": 3,
+     "wall_ms": 47.51516703981906
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.012749922461807728
+    },
+    {
+     "name": "pan-6",
+     "tiles": 3,
+     "wall_ms": 41.19270795490593
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 37.05379203893244
+    }
+   ],
+   "summary": {
+    "requests": 46,
+    "ok": 46,
+    "failed": 0,
+    "mb": 4.618168,
+    "median_ms": 68.66172957234085,
+    "p90_ms": 250.6436250405386,
+    "cf_hits": 46,
+    "providers": [
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 46
+   },
+   "providers_count": {
+    "tiler": 46
+   }
+  },
+  {
+   "product": "era5-t2m",
+   "deployment": "dev",
+   "pass": 1,
+   "datetime": "2026-07-17T17:00:00Z",
+   "wall_ms": 12819.383834023029,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 12,
+     "wall_ms": 7144.7669580811635
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 6,
+     "wall_ms": 587.290000054054
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 8,
+     "wall_ms": 703.7850840715691
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 6,
+     "wall_ms": 1022.1702499547973
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 8,
+     "wall_ms": 634.3380840262398
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 469.2974169738591
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.011124997399747372
+    },
+    {
+     "name": "pan-3",
+     "tiles": 2,
+     "wall_ms": 490.2569579426199
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 568.8332919962704
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.012499978765845299
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 594.6393749909475
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 603.6797089036554
+    }
+   ],
+   "summary": {
+    "requests": 50,
+    "ok": 50,
+    "failed": 0,
+    "mb": 1.544579,
+    "median_ms": 572.7189584868029,
+    "p90_ms": 6493.473332957365,
+    "cf_hits": 0,
+    "providers": [
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 50
+   },
+   "providers_count": {
+    "tiler": 50
+   }
+  },
+  {
+   "product": "era5-t2m",
+   "deployment": "dev",
+   "pass": 2,
+   "datetime": "2026-07-17T17:00:00Z",
+   "wall_ms": 716.2268329411745,
+   "steps": [
+    {
+     "name": "load",
+     "tiles": 12,
+     "wall_ms": 272.54183299373835
+    },
+    {
+     "name": "zoom-in-1",
+     "tiles": 6,
+     "wall_ms": 88.57770799659193
+    },
+    {
+     "name": "zoom-in-2",
+     "tiles": 8,
+     "wall_ms": 60.38808298762888
+    },
+    {
+     "name": "zoom-in-3",
+     "tiles": 6,
+     "wall_ms": 46.18595901411027
+    },
+    {
+     "name": "zoom-in-4",
+     "tiles": 8,
+     "wall_ms": 47.091249958612025
+    },
+    {
+     "name": "pan-1",
+     "tiles": 2,
+     "wall_ms": 39.77237502112985
+    },
+    {
+     "name": "pan-2",
+     "tiles": 0,
+     "wall_ms": 0.006667105481028557
+    },
+    {
+     "name": "pan-3",
+     "tiles": 2,
+     "wall_ms": 39.94775004684925
+    },
+    {
+     "name": "pan-4",
+     "tiles": 2,
+     "wall_ms": 36.66979097761214
+    },
+    {
+     "name": "pan-5",
+     "tiles": 0,
+     "wall_ms": 0.008124974556267262
+    },
+    {
+     "name": "pan-6",
+     "tiles": 2,
+     "wall_ms": 40.88424996007234
+    },
+    {
+     "name": "zoom-out",
+     "tiles": 2,
+     "wall_ms": 43.94841694738716
+    }
+   ],
+   "summary": {
+    "requests": 50,
+    "ok": 50,
+    "failed": 0,
+    "mb": 1.544579,
+    "median_ms": 45.732312486507,
+    "p90_ms": 155.76241607777774,
+    "cf_hits": 50,
+    "providers": [
+     "tiler"
+    ]
+   },
+   "statuses": {
+    "200": 50
+   },
+   "providers_count": {
+    "tiler": 50
+   }
+  }
+ ]
+}

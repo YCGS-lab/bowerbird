@@ -1,6 +1,7 @@
 # One regional titiler deployment: Lambda (zip on the managed Python runtime or
 # a container image; optional SnapStart; "live" alias) and an API Gateway HTTP
-# API in front of it.
+# API in front of it. With `router`, a small router Lambda takes the API and
+# invokes the tiler for what it renders (docs/tiler/single-api.md).
 
 terraform {
   required_providers {
@@ -54,6 +55,16 @@ data "aws_iam_policy_document" "lambda" {
       sid       = "LookupCache"
       actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
       resources = [aws_dynamodb_table.lookups[0].arn]
+    }
+  }
+
+  # Pre-generated PMTiles (the hybrid dispatcher reads them in-region)
+  dynamic "statement" {
+    for_each = length(var.read_buckets) > 0 ? [1] : []
+    content {
+      sid       = "ReadBuckets"
+      actions   = ["s3:GetObject"]
+      resources = [for b in var.read_buckets : "arn:aws:s3:::${b}/*"]
     }
   }
 }
@@ -122,15 +133,15 @@ resource "aws_s3_bucket_public_access_block" "artifacts" {
 }
 
 resource "terraform_data" "upload" {
-  count            = local.zip ? 1 : 0
-  input            = "tiler-${var.zip_tag}.zip"
+  for_each         = local.zip ? toset(var.router ? ["tiler", "router"] : ["tiler"]) : toset([])
+  input            = "${each.key}-${var.zip_tag}.zip"
   triggers_replace = [var.zip_tag, aws_s3_bucket.artifacts[0].id]
 
   provisioner "local-exec" {
     interpreter = ["bash", "-c"]
     environment = {
-      SRC    = "${var.zip_dir}/tiler.zip"
-      DEST   = "s3://${aws_s3_bucket.artifacts[0].id}/tiler-${var.zip_tag}.zip"
+      SRC    = "${var.zip_dir}/${each.key}.zip"
+      DEST   = "s3://${aws_s3_bucket.artifacts[0].id}/${each.key}-${var.zip_tag}.zip"
       REGION = data.aws_region.current.region
     }
     command = "aws s3 cp --region \"$REGION\" --only-show-errors \"$SRC\" \"$DEST\""
@@ -148,7 +159,7 @@ resource "aws_lambda_function" "this" {
   package_type  = var.package_type
   image_uri     = local.zip ? null : var.image_uri
   s3_bucket     = local.zip ? aws_s3_bucket.artifacts[0].id : null
-  s3_key        = local.zip ? terraform_data.upload[0].output : null
+  s3_key        = local.zip ? terraform_data.upload["tiler"].output : null
   runtime       = local.zip ? "python3.14" : null
   handler       = local.zip ? "ycgs_titiler.lambda_entry.handler" : null
   architectures = [var.architecture]
@@ -266,7 +277,7 @@ resource "aws_apigatewayv2_api" "this" {
 resource "aws_apigatewayv2_integration" "lambda" {
   api_id                 = aws_apigatewayv2_api.this.id
   integration_type       = "AWS_PROXY"
-  integration_uri        = aws_lambda_alias.live.invoke_arn
+  integration_uri        = local.entry.invoke_arn
   payload_format_version = "2.0"
   timeout_milliseconds   = 30000
 }
@@ -316,8 +327,8 @@ resource "aws_apigatewayv2_stage" "default" {
 resource "aws_lambda_permission" "api" {
   statement_id  = "AllowAPIGateway"
   action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.this.function_name
-  qualifier     = aws_lambda_alias.live.name
+  function_name = local.entry.function_name
+  qualifier     = local.entry.qualifier
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_apigatewayv2_api.this.execution_arn}/*/*"
 }
@@ -394,7 +405,7 @@ resource "aws_lambda_function" "prune" {
   package_type  = var.package_type
   image_uri     = local.zip ? null : var.image_uri
   s3_bucket     = local.zip ? aws_s3_bucket.artifacts[0].id : null
-  s3_key        = local.zip ? terraform_data.upload[0].output : null
+  s3_key        = local.zip ? terraform_data.upload["tiler"].output : null
   runtime       = local.zip ? "python3.14" : null
   handler       = local.zip ? "ycgs_titiler.lambda_entry.prune" : null
   architectures = [var.architecture]
@@ -481,3 +492,115 @@ resource "aws_scheduler_schedule" "prune" {
   }
 }
 # endregion lookup-cache
+
+# region router
+# The router Lambda (router.zip): what API Gateway calls when `router` is on.
+# It answers the OGC metadata, outside providers and PMTiles itself and
+# invokes the tiler ("live" alias) for the rest, so only rendering pays for
+# the tiler's start-up.
+locals {
+  entry = var.router ? {
+    function_name = aws_lambda_function.router[0].function_name
+    qualifier     = null
+    invoke_arn    = aws_lambda_function.router[0].invoke_arn
+    } : {
+    function_name = aws_lambda_function.this.function_name
+    qualifier     = aws_lambda_alias.live.name
+    invoke_arn    = aws_lambda_alias.live.invoke_arn
+  }
+}
+
+resource "aws_cloudwatch_log_group" "router" {
+  #checkov:skip=CKV_AWS_158:AWS-managed encryption is sufficient for request logs
+  #checkov:skip=CKV_AWS_338:Short retention keeps costs down
+  count             = var.router ? 1 : 0
+  name              = "/aws/lambda/${var.name}-router"
+  retention_in_days = var.log_retention_days
+}
+
+resource "aws_iam_role" "router" {
+  count              = var.router ? 1 : 0
+  name               = "${var.name}-router-${data.aws_region.current.region}"
+  assume_role_policy = data.aws_iam_policy_document.assume.json
+}
+
+data "aws_iam_policy_document" "router" {
+  count = var.router ? 1 : 0
+  statement {
+    sid       = "Logs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.router[0].arn}:*"]
+  }
+  statement {
+    sid       = "InvokeTiler"
+    actions   = ["lambda:InvokeFunction"]
+    resources = [aws_lambda_alias.live.arn]
+  }
+  dynamic "statement" {
+    for_each = var.lookup_cache ? [1] : []
+    content {
+      sid       = "LookupCache"
+      actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
+      resources = [aws_dynamodb_table.lookups[0].arn]
+    }
+  }
+  dynamic "statement" {
+    for_each = length(var.read_buckets) > 0 ? [1] : []
+    content {
+      sid       = "ReadBuckets"
+      actions   = ["s3:GetObject"]
+      resources = [for b in var.read_buckets : "arn:aws:s3:::${b}/*"]
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "router" {
+  count  = var.router ? 1 : 0
+  name   = "router"
+  role   = aws_iam_role.router[0].id
+  policy = data.aws_iam_policy_document.router[0].json
+}
+
+resource "aws_lambda_function" "router" {
+  #checkov:skip=CKV_AWS_117:Calls public providers over the internet; a VPC would only add a NAT gateway
+  #checkov:skip=CKV_AWS_116:Synchronous API; a dead-letter queue does not apply
+  #checkov:skip=CKV_AWS_272:Built and uploaded by this stack; no code signing
+  #checkov:skip=CKV_AWS_173:Environment holds no credentials (only the CloudFront origin token)
+  #checkov:skip=CKV_AWS_50:No tracing
+  count                          = var.router ? 1 : 0
+  function_name                  = "${var.name}-router"
+  role                           = aws_iam_role.router[0].arn
+  package_type                   = "Zip"
+  s3_bucket                      = aws_s3_bucket.artifacts[0].id
+  s3_key                         = terraform_data.upload["router"].output
+  runtime                        = "python3.14"
+  handler                        = "ycgs_titiler.router_handler.handler"
+  architectures                  = [var.architecture]
+  memory_size                    = var.router_memory_size
+  timeout                        = var.timeout
+  reserved_concurrent_executions = coalesce(var.reserved_concurrency, -1)
+
+  environment {
+    variables = merge(var.environment, {
+      YCGS_TILER_FUNCTION = aws_lambda_alias.live.arn
+      YCGS_LOOKUP_TABLE   = var.lookup_cache ? aws_dynamodb_table.lookups[0].name : ""
+    })
+  }
+
+  logging_config {
+    log_format            = "JSON"
+    log_group             = aws_cloudwatch_log_group.router[0].name
+    application_log_level = "INFO"
+    system_log_level      = "WARN"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = local.zip
+      error_message = "The router needs packaging = \"zip\" (router.zip comes from the zip build)."
+    }
+  }
+
+  depends_on = [aws_iam_role_policy.router]
+}
+# endregion router

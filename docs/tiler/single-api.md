@@ -1,0 +1,255 @@
+# One API for every map
+
+Bowerbird draws every map from one URL scheme on the tiler's CloudFront
+domain, the **OGC API dispatcher**:
+
+```
+GET /xyz/{collection}/{z}/{x}/{y}.png[?datetime=…][&pixel_selection=…][&max_cloud_cover=…][&api_key=…]
+GET /collections                       # every map, its zoom range, tile size, deployment, providers
+GET /collections/{collection}/times    # time steps of a product this tiler renders (ERA5-Land)
+```
+
+Opening the API's URL in a browser shows its documentation (`/docs`,
+[Scalar](https://scalar.com) over the OpenAPI 3.1 description at
+`/openapi.json`); see [Documentation](#documentation) below.
+
+Whoever renders the tile, the browser gets an image: rendered by this
+tiler's presets, fetched from an outside service (Planetary Computer, Esri
+ImageServers, NASA GIBS) and cached, read from pre-generated PMTiles, or a
+redirect to a basemap. Before this, the browser read raw values from six
+kinds of sources (COGs, ArcGIS float tiles, NPY from Planetary Computer,
+titiler-cmr and this tiler, ARCO Zarr) and colored them itself; what that
+removed from the website is in [One API: the website](/website/single-api).
+
+The design comes from the
+[ycgs-tiler](https://github.com/ycgs-lab/ycgs-tiler) benchmarks (branch
+`experiments`, `docs/results.md`), which compared Bowerbird's own paths,
+the dispatcher (direct and behind CloudFront), static PMTiles and a hybrid
+of the two. Their recommendation, followed here: one API as the contract
+for every front-end, deployed per region next to the data, with CloudFront
+in front and outside providers proxied (so every tile is cacheable), the
+hybrid PMTiles store behind it, and zip packages with a router Lambda for
+start-up without SnapStart.
+
+```mermaid
+flowchart LR
+  B(("browser")) --> CF["CloudFront<br/>/xyz/{dataset}-* → its region"]
+  CF --> AG["API Gateway"] --> R["router Lambda<br/>(router.zip)"]
+  R -->|metadata, redirects| B
+  R -->|proxy| EXT["Planetary Computer<br/>Esri · GIBS"]
+  R -->|range reads| PM[("PMTiles<br/>bucket")]
+  R -->|Invoke| T["tiler Lambda<br/>(tiler.zip)"]
+  T --> DATA[("NASA · NOAA<br/>CHIRPS · ECMWF")]
+```
+
+## The API <Badge type="tip" text="standard" />
+
+Code: `tiler/src/ycgs_titiler/ogc/` (the `ogc` feature of the tiler app)
+and `ycgs_titiler/router_handler.py`; the products in
+`ogc/products.yaml`, one collection per Bowerbird map. It is the
+dispatcher of ycgs-tiler (`tiler/src/ycgs_titiler/ogc/`), extended for
+Bowerbird:
+
+| Query parameter | Meaning |
+|---|---|
+| `datetime` | A time step (`2024-08-27`, `2026-07`, `2026-07-20T14:00:00Z`) or a window `start/end` (end exclusive); default: the product's representative time |
+| `pixel_selection` | `first`, `median` or `mean`: how a window's scenes are combined (Landsat on Planetary Computer, NISAR in this tiler) |
+| `max_cloud_cover` | Landsat's scene filter (percent; default 20) |
+| `api_key` | The user's Planet key; Planet tiles are always redirected, so the key only goes to Planet |
+| `provider` | Another of the product's providers (e.g. `gibs` for SMAP); default the first |
+| `upstream` | `redirect` or `proxy` for outside providers; default `proxy` (`tiler_upstream_mode`); basemaps and Planet always redirect |
+
+Responses: an image (`x-ycgs-provider` says who made it: `tiler`, `pc`,
+`esri`, `gibs`, `pmtiles`, `xyz`), `204` outside a product's coverage, a
+`302` for basemaps and Planet, `421` if a tiler-rendered product reaches
+the wrong region, `4xx`/`5xx` JSON errors otherwise.
+
+- **Year variants.** Connecticut orthoimagery (1934-2023) and lidar
+  (2016, 2023) have one ImageServer per survey: `variants` in
+  `products.yaml` pick it from the requested year.
+- **Regions.** Each product names its deployment; CloudFront sends
+  `/collections/{dataset}-*` and `/xyz/{dataset}-*` there (`nisar-`,
+  `smap-`, `viirs-` to nasa, `era5-` to ecmwf; the rest, including every
+  outside provider, to noaa). The plan checks that product ids start with
+  their dataset and that a prefix maps to one deployment.
+- **Times.** Time lists stay where they were for most products (STAC,
+  CMR, Planet, fixed lists); ERA5-Land's, which the browser read from the
+  Zarr store, comes from `/collections/era5-t2m/times` (the preset's
+  `/datasets/era5-land-t2m/times`).
+
+### Documentation <Badge type="tip" text="standard" />
+
+The public API is described in **OpenAPI 3.1** (`ogc/openapi.py`, served
+at `/openapi.json`), written by hand for what a map client uses (tiles,
+maps, collections, time steps); titiler's own, much larger description of
+its internal routes stays at `/api` (`/api.html`). The collection list,
+zooms and time steps come from `products.yaml`, so they cannot drift; a
+test validates the document. `/docs` renders it with Scalar (pinned in
+`SCALAR_VERSION`, loaded from jsDelivr): try-it requests with tile
+previews and code samples. The landing page (`/`, OGC API - Common) links
+both as `service-desc` and `service-doc`; CloudFront's viewer-request
+function answers a browser's `GET /` (`Accept: text/html`) with a redirect
+to `/docs` before the cache, so scripts still get the JSON landing page.
+Swagger UI or ReDoc would render the same document if Scalar ever has to
+go.
+
+### Rendering differences <Badge type="warning" text="decision" />
+
+Outside providers render their own tiles (the user's choice for this
+change), so some maps look different from Bowerbird's in-browser coloring:
+
+| Product | Now | Before |
+|---|---|---|
+| 3DEP and Connecticut lidar elevation | Esri's `ShadedRelief` with its "Elevation #1" ramp (no color key) | `terrain_land` 0-160 m with a 0.5 hillshade blend |
+| 3DEP and Connecticut lidar hillshade | Esri's `Hillshade` | the browser's hillshade (same azimuth and altitude) |
+| Landsat | Planetary Computer's rendering with the same stretches; gamma applied after the stretch, so midtones differ slightly | the browser's stretch and gamma |
+| GOES-19 LST | the tiler preset, without Bowerbird's `DQF > 1` mask | masked |
+| NISAR HH, HV | `greys_r` (the same ramp as matplotlib's `gray`) | `gray` |
+
+SMAP and VIIRS LST are rendered by this tiler by default (GIBS stays
+available as `provider=gibs`): GIBS's SMAP is daily rather than 3-hourly,
+and its palettes would not match Bowerbird's keys.
+
+## Router Lambda
+
+With `tiler_router` (default on in `terraform/complete`), API Gateway calls
+a small router Lambda per region (`router.zip`: FastAPI, httpx, Mangum,
+PyYAML, obstore, pmtiles; no GDAL, xarray or numpy). It answers what needs
+no rendering itself: the metadata, outside providers (proxied or
+redirected) and PMTiles. Tiler-rendered tiles, `/datasets/…`, `/cmr/…` and
+`/collections/{id}/times` are a direct Lambda Invoke of the tiler's `live`
+alias. Only rendering pays for the tiler's cold start; a rendered tile pays
+both cold starts in a row plus the Invoke hop.
+
+The router checks CloudFront's `X-Origin-Verify` secret and answers CORS
+like the tiler (`edge.py` is shared), and passes the secret on, so the
+tiler checks it again. It is guarded by the cost guard like the tiler
+(reserved concurrency, kill switch).
+
+## Public access <Badge type="warning" text="decision" />
+
+The API is public: `tiler_cors_origins` defaults to `["*"]`, so any site
+(and any script) may draw its maps, and CloudFront's cache key no longer
+includes `Origin` (one cached copy of a tile for everyone). What stays:
+
+- **CloudFront only.** The `X-Origin-Verify` secret is not a CORS check:
+  it keeps callers from reaching API Gateway directly, around CloudFront's
+  cache and the cost guard.
+- **Cost bounds.** Reserved concurrency per regional tiler, API Gateway
+  throttling and the cost guard (budget alarm, kill switch) cap what
+  anonymous use can cost; CloudFront serves repeated tiles without the
+  Lambdas.
+- **The place search** stays restricted to the website's origin (it is
+  billed per request by Amazon Location).
+
+`tiler_cors_origins = null` restores the old behavior (the website's
+origin and `extra_cors_origins` only).
+
+### Adding authentication later <Badge type="info" text="not implemented" />
+
+If the API should only serve signed-in users, check a JWT **at
+CloudFront, before the cache**, not in API Gateway or the Lambdas: a
+check behind CloudFront never sees cache hits, and passing
+`Authorization` to the origin would put it in the cache key (one cache per
+user).
+
+1. **Identity provider.** A Cognito user pool (federated with Yale's
+   SAML/OIDC login if wanted) or any OIDC provider; the website signs in
+   with the authorization-code flow and PKCE (e.g. `oidc-client-ts`) and
+   keeps the access token.
+2. **Website.** Send `Authorization: Bearer <token>` on API requests:
+   MapLibre's `transformRequest` for tiles, the same header on `fetch` of
+   `/collections`. Redirect responses (basemaps, Planet) need nothing: the
+   browser follows them to the outside service without the header.
+3. **CloudFront.** A viewer-request Lambda@Edge on the API's behaviors
+   (Node.js, `aws-jwt-verify`, the pool's JWKS cached in the function)
+   verifies signature, issuer, audience and expiry, answers `401`
+   otherwise, and removes `Authorization` before the cache lookup, so
+   every signed-in user shares one cache. `OPTIONS` (CORS preflight, which
+   the `Authorization` header makes necessary) passes without a token;
+   `Access-Control-Allow-Headers` must list `Authorization`. CORS can stay
+   `*` (a bearer token is not a browser credential). CloudFront Functions
+   are cheaper per request but cannot verify RS256 signatures; they would
+   do only for HS256 tokens from a token service of our own, with the key
+   in a CloudFront KeyValueStore.
+4. **Terraform.** The function in us-east-1 (Lambda@Edge's region), its
+   association on the tiler distribution's `/xyz/*`, `/collections*` and
+   `/datasets/*` behaviors, and the pool's issuer and client id as
+   variables; `/` and `/healthz` can stay open.
+
+Signed cookies (a small endpoint trading the JWT for CloudFront signed
+cookies, checked natively by CloudFront at no per-request cost) are the
+alternative at high request rates, but need the site and the API under
+one parent domain (third-party cookies) and credentialed CORS, i.e. an
+origin list again instead of `*`.
+
+## Hybrid PMTiles
+
+With `tiler_pmtiles`, each region gets a private bucket and an AWS Batch
+on Fargate environment (scaled to zero when idle). Archives (512-pixel
+WebP or PNG tiles, one per product, place and time step) are built by the
+tiler image's `batch` target; `index.json` lists them. The router (or the tiler)
+reads the index every 60 s and a tile from an archive with byte ranges
+before rendering; a tile missing from the archives falls through to the
+providers. Archives are only used for the product's default provider and
+options (no `pixel_selection`, the default cloud cover).
+
+Batch jobs run **next to the data** (Landsat and NASA Earthdata products in
+us-west-2, ERA5 in eu-central-1, the rest in us-east-1) and write to the
+bucket **next to the API that serves the product** (its `deployment`): a
+Landsat archive is built in us-west-2 and stored in us-east-1, where the
+noaa deployment proxies Planetary Computer for Landsat.
+
+```bash
+# in the stack's directory (ycgs-aws-infra), with AWS credentials
+just pmtiles sites --dry-run   # the plan: archives, tiles, estimated cost
+just pmtiles sites             # one Batch job per product
+just pmtiles wait
+just pmtiles index             # index.json in each bucket
+just pmtiles sample            # (benchmarks) every product's New Haven session sample
+```
+
+Which tiles are pre-generated is a data decision, in
+`scripts/pmtiles/sites.yaml`: Bowerbird's bookmarked places (New Haven
+and Donnelly, ID), each with at least a 1400 x 900 pixel view around it at
+every zoom. The first build (2026-12-02) had a $5 budget for rendering and
+three months of storage:
+
+| Products | Time steps | Zooms | Tiles | Est. build | Est. size |
+|---|---|---|---|---|---|
+| Connecticut orthoimagery (true color, CIR) | 2023, 2019, 2016 (true color); 2023 (CIR); New Haven only | 12-18 | 105,816 | $1.24 | 4.6 GB |
+| Connecticut lidar (3) | 2023, 2016; New Haven only | 12-17 | 30,320 | $0.61 | 3.0 GB |
+| NAIP (2) | 2023 and 2025 (New Haven), 2025 (Donnelly) | 11-17 | 29,794 | $0.47 | 2.2 GB |
+| 3DEP (2) | static | 10-16 | 4,312 | $0.10 | 0.5 GB |
+| NISAR (6) | 2026-07-17 and 2026-10-21 (New Haven), 2026-10-17 (Donnelly) | 9-13 | 1,134 | $0.16 | 0.5 GB |
+| Landsat (5) | 2024-08-27 and 2026-08-17 (New Haven), 2026-10-15 (Donnelly) | 7-11 | 825 | $0.01 | 0.04 GB |
+| SMAP, CHIRPS, VIIRS LST, GOES, Black Marble, ERA5-Land | representative | all | 341 | $0.02 | 0.01 GB |
+| **Total** | | | **172,542** | **$2.61** | **10.9 GB** ($0.25/month) |
+
+That is every product at the time step the website opens on (the latest
+survey or clear scene) at both places, the benchmarks' time steps, and
+Connecticut's earlier surveys. Left out: orthoimagery z19-20 (four times
+the tiles per zoom: ~$10 for 2023 alone), NAIP z18, and time series beyond
+a few days, which go stale as the website moves to the newest step.
+Estimates are from ycgs-tiler's `docs/pmtiles-results.md`; actual costs in
+[Benchmarks: 2026-12-02](/benchmarks/2026-12-02).
+
+## Infrastructure
+
+| Variable (`terraform/complete`) | Default | Meaning |
+|---|---|---|
+| (always) | | the dispatcher in every deployment (`YCGS_FEATURES` `ogc`, `YCGS_DEPLOYMENT`); `env.json`'s `services.api` is the tiler's URL |
+| `tiler_cors_origins` | `["*"]` | public API; `null`: the website's origin and `extra_cors_origins` only |
+| `tiler_upstream_mode` | `proxy` | outside providers fetched by the API and cached by CloudFront, or redirected |
+| `tiler_router`, `tiler_router_memory` | `true`, 1024 | the router Lambda per region (needs `tiler_packaging = "zip"`) |
+| `tiler_pmtiles`, `tiler_pmtiles_batch_max_vcpus` | `false`, 32 | PMTiles buckets and Batch per region; the batch image is pushed to each region's ECR |
+
+`terraform/tiler` takes the same as `ogc`, `upstream_mode`, `router`,
+`router_memory`, `pmtiles` and `pmtiles_batch_max_vcpus`; `tofu test`
+covers the routes, environment and router (run `single_api`).
+
+## Measurements
+
+The dev deployment (ycgs-aws-infra
+`stacks/newhaven-satellite-viewer-dev-20261202`) against Prod (0.8.2):
+[Benchmarks: 2026-12-02](/benchmarks/2026-12-02).

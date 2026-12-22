@@ -124,7 +124,7 @@ export class Picker {
       SHOWN = 1,
       OUT = 2;
     const walk = (node, depth, path) => {
-      if (node.layers) {
+      if (node.collection) {
         if (!matches(node)) return NONE;
         const isCur = cur === node;
         const req = requirement(node);

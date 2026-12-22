@@ -1,13 +1,13 @@
 // Animation tab, after NASA Worldview's: pick an image and a start and end
-// date; "Load imagery" fetches and renders every frame's tiles for the area in
+// date; "Load imagery" fetches every frame's tiles for the area in
 // view ahead of time (into the tile cache of tiles.js, with a progress bar);
 // then a slider jumps between frames, and Play steps through them at a chosen
 // speed, optionally looping. Cancel stops a slow load (what has loaded stays
 // cached); under the frame count, an estimate of the cache the frames need. Frames are the timesteps with data in view
 // between the two dates (after the filters, e.g. max cloud cover); for hourly
-// data, every N hours (read from a Zarr store's map-chunked layout).
+// data, every N hours.
 
-import { Deck, MapView } from "../vendor/deck-gl-raster.js";
+import { Deck, MapView } from "../vendor/deck-gl.js";
 import { openCredentials } from "./env.js";
 import {
   CONTROLLER,
@@ -30,7 +30,6 @@ import { Picker } from "./picker.js";
 import { Slot, slippyZoom } from "./slot.js";
 import { TILE_CACHE_MAX, prefetchEstimate, prefetchTiles } from "./tiles.js";
 import { dayOf, keyLabel, keyStart } from "./time.js";
-import { hourKey, zarrArea, zarrGrids } from "./zarr.js";
 
 const MAX_FRAMES = 120;
 const CONCURRENCY = 6;
@@ -301,7 +300,7 @@ export class Animation {
   }
 
   // #region anim-load
-  /** Fetch and render every frame's tiles for the area in view, with progress. */
+  /** Fetch every frame's tiles for the area in view, with progress. */
   async load() {
     const p = this.slot.product;
     if (!p || !this.frames.length || !this.bounds) return;
@@ -326,32 +325,20 @@ export class Animation {
     this.el.progress.classList.remove("error");
     this.renderControls();
     try {
-      const grid = p.layers.map((l) => this.catalog.sources[l.source]).find((s) => s.type === "zarr");
-      if (grid) {
-        // Zarr: every frame's hour over the area in view, read run by run (only the chunks they touch).
-        progress(0, 1, "Reading the Zarr store…");
-        await zarrGrids(grid, zarrArea(grid, this.bounds), this.frames.map(hourKey), {
-          onProgress: (done, total) => progress(done, total, `${done} / ${total} chunks`),
-          signal: abort.signal,
-        });
-        progress(1, 1, `${this.frames.length} frames loaded`);
-        announce(`${this.frames.length} frames loaded`);
-      } else {
-        const zoom = toDeckViewState(this.viewState, this.catalog).zoom;
-        const jobs = this.frames.flatMap((t) => prefetchTiles(this.catalog, p, this.slot.ctx(t, null), this.bounds, zoom, { signal: abort.signal }));
-        let done = 0;
-        progress(0, jobs.length);
-        let next = 0;
-        const worker = async () => {
-          while (next < jobs.length && job === this.loadJob) {
-            await jobs[next++]();
-            progress(++done, jobs.length);
-          }
-        };
-        await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-        if (job === this.loadJob) progress(done, jobs.length, `${this.frames.length} frames loaded (${jobs.length} tiles)`);
-        announce(`${this.frames.length} frames loaded`);
-      }
+      const zoom = toDeckViewState(this.viewState, this.catalog).zoom;
+      const jobs = this.frames.flatMap((t) => prefetchTiles(p, this.slot.ctx(t, null), this.bounds, zoom, { signal: abort.signal }));
+      let done = 0;
+      progress(0, jobs.length);
+      let next = 0;
+      const worker = async () => {
+        while (next < jobs.length && job === this.loadJob) {
+          await jobs[next++]();
+          progress(++done, jobs.length);
+        }
+      };
+      await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+      if (job === this.loadJob) progress(done, jobs.length, `${this.frames.length} frames loaded (${jobs.length} tiles)`);
+      announce(`${this.frames.length} frames loaded`);
       if (job === this.loadJob) this.loaded = key;
     } catch (err) {
       if (job === this.loadJob) {
@@ -392,23 +379,11 @@ export class Animation {
     if (!p?.time || !this.frames.length || !this.bounds) return { text: "", warn: false };
     const key = this.loadKey();
     if (this.estimate?.key === key) return this.estimate;
-    let text;
-    let warn = false;
-    if (p.layers.some((l) => this.catalog.sources[l.source].type === "zarr")) {
-      text = "Read from the Zarr store: its chunks are cached in memory (up to 400 MB)";
-    } else {
-      const zoom = toDeckViewState(this.viewState, this.catalog).zoom;
-      let tiles = 0;
-      let bytes = 0;
-      for (const t of this.frames) {
-        const e = prefetchEstimate(this.catalog, p, this.slot.ctx(t, null), this.bounds, zoom);
-        tiles += e.tiles;
-        bytes += e.bytes;
-      }
-      warn = tiles > TILE_CACHE_MAX;
-      text = `≈ ${tiles.toLocaleString()} tiles, up to ~${fmtBytes(bytes)} of cache (in memory)`;
-      if (warn) text += `: more than the cache holds (${TILE_CACHE_MAX.toLocaleString()} tiles), so early frames will be fetched again; zoom in or pick fewer frames`;
-    }
+    const zoom = toDeckViewState(this.viewState, this.catalog).zoom;
+    const tiles = this.frames.reduce((n, t) => n + prefetchEstimate(p, this.slot.ctx(t, null), this.bounds, zoom), 0);
+    const warn = tiles > TILE_CACHE_MAX;
+    let text = `≈ ${tiles.toLocaleString()} tiles (kept in memory as compressed images)`;
+    if (warn) text += `: more than the cache holds (${TILE_CACHE_MAX.toLocaleString()} tiles), so early frames will be fetched again; zoom in or pick fewer frames`;
     this.estimate = { key, text, warn };
     return this.estimate;
   }
@@ -545,7 +520,7 @@ export class Animation {
     const layers = [backgroundLayer("anim-bg", c)];
     const t = this.frames[this.index];
     if (p && !status) {
-      const extra = (k) => ({ time: this.slot.ctx(k, null), view: this.bounds, onReady: () => this.update() });
+      const extra = (k) => ({ time: this.slot.ctx(k, null) });
       // The last fully drawn frame (or, before any has finished, the one drawn last) stays
       // underneath until the current one has loaded, so frames never flash to the background.
       // One id prefix for both: a layer's id is the prefix, product and frame key, so the layer
@@ -585,8 +560,4 @@ export class Animation {
       this.update();
     }
   }
-}
-
-function fmtBytes(b) {
-  return b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`;
 }

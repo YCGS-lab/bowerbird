@@ -31,15 +31,14 @@ flowchart TB
     C --> B["build_catalog.py"]
   end
   F[("figures/: PNG maps")]
-  W[("website/image-data/ and catalog.json")]
-  S["Website in the browser<br/>deck.gl + deck.gl-raster"]
+  W[("website/catalog.json")]
+  S["Website in the browser<br/>deck.gl"]
   P --> D
   V --> F
   B --> W
-  W -->|"COG tiles by range request"| S
-  P -.->|"image services, read live"| S
-  P -.->|"NetCDF / HDF5 / COG"| T["Tiler<br/>(tiler/, AWS Lambda)"]
-  T -.->|"raw tiles"| S
+  W -->|"menu, time specs, keys"| S
+  P -.->|"services, archives,<br/>NetCDF / HDF5 / COG / Zarr"| T["Tile API<br/>(tiler/, AWS Lambda)"]
+  T -.->|"rendered PNG tiles"| S
 ```
 
 ### 1. Data pipeline (Python)
@@ -54,63 +53,55 @@ script, run with `uv run`. For each dataset:
    and write a plain and a labeled PNG to `figures/<dataset>/`.
 3. **Prepare website data**: write a [Cloud-Optimized GeoTIFF](/guide/glossary#cog)
    of the real values (temperatures, elevations, reflectances) and a JSON
-   *render spec* that says how to color them. Datasets that the website reads
-   live from a service write only the JSON.
-4. `build_catalog.py` gathers all the JSON into `website/catalog.json`, the
-   website's image menu.
+   *render spec* that says how to color them. Datasets that are read live
+   from a service write only the JSON. (The website no longer reads these
+   COGs; see below.)
+4. `build_catalog.py` writes `website/catalog.json`, the website's image
+   menu: the products of the tile API's collections, with their time specs,
+   keys and credits.
 
 → [Data pipeline overview](/pipeline/)
 
 ### 2. Map viewer (JavaScript)
 
 A static web page: no server-side code and no build step for the
-application code. It loads `catalog.json` and draws every image itself, tile
-by tile:
-
-- **Local COGs** are read and drawn by [deck.gl-raster](/guide/glossary#deck-gl-raster).
-  Each render spec is compiled into a GPU [shader](/guide/glossary#shader),
-  so coloring runs on the graphics card.
-- **Live services** are requested tile by tile and colored in the
-  browser's main thread: ArcGIS image services (CT orthophotos, lidar,
-  3DEP), Planetary Computer mosaics (NAIP, Landsat), titiler-cmr (NISAR) and
-  this project's tiler (below).
-- **ERA5-Land** is read from ECMWF's Zarr store, only the chunks in view,
-  and drawn as one grid.
-- **Street-map and Planet tiles** are drawn as they come.
+application code. It loads `catalog.json` and draws every image as rendered
+PNG tiles from one tile API (below): one deck.gl tile layer per image. It
+also asks STAC, CMR and Planet which dates have data over the area in view.
+How much smaller this made the front end: [One tile API](/website/single-api).
 
 → [Map viewer overview](/website/)
 
 ### 3. Tiler (Python on AWS Lambda)
 
-Some data the browser cannot read itself: HDF5 granules in NASA's S3
-buckets, GOES NetCDF scans, COGs served without CORS headers. A
-[titiler](https://developmentseed.org/titiler/) deployment in `tiler/`
-renders them on request, from three AWS regions next to the data behind one
-CloudFront URL (OpenTofu module in `terraform/tiler/`). The website uses it
-for its live, cloud-only datasets (SMAP, Black Marble, GOES LST, VIIRS
-LST, CHIRPS).
+A [titiler](https://developmentseed.org/titiler/) deployment in `tiler/`
+serves every tile the website shows, one collection per product: it renders
+data the browser could not read (HDF5 granules in NASA's S3 buckets, GOES
+NetCDF scans, Zarr stores) and redirects or proxies to providers that render
+their own (Planetary Computer, Esri, Planet). It runs in three AWS regions
+next to the data behind one CloudFront URL (OpenTofu module in
+`terraform/tiler/`).
 
 → [Tiler overview](/tiler/)
 
 ### 4. Build, deployment and tests
 
-- deck.gl and deck.gl-raster are bundled into one file in `website/vendor/`,
-  which is committed.
+- deck.gl is bundled into one file in `website/vendor/`, which is
+  committed.
 - `just serve` runs the site locally (Caddy).
 - Terraform puts it on Amazon S3 behind CloudFront.
 - GitHub Actions publishes these docs to
   [GitHub Pages](https://ycgs-lab.github.io/multi-resolution-new-haven/).
-- A fixtures script and a headless-browser benchmark check the renderer
-  without credentials.
+- A headless-browser benchmark compares two deployments of the site.
 
 → [Build, deploy, test](/build/)
 
 ### 5. The renderer migration
 
 The website used to read COGs with geotiff.js and color them on the CPU.
-That code was replaced with deck.gl-raster. A dedicated section compares the
-two implementations side by side: what was removed, what the website still
-does itself, and how performance changed.
+That code was replaced with deck.gl-raster, and later removed altogether
+when every tile moved to the tile API ([One tile API](/website/single-api)).
+A dedicated section compares the first two implementations side by side.
 
 → [Old vs new renderer](/comparison/)
 
@@ -132,13 +123,12 @@ implemented.
 | Decision | Why | Where |
 |---|---|---|
 | Every map is drawn on fixed [Web Mercator](/guide/glossary#web-mercator) grids; coarse data are resampled with nearest neighbor, never smoothed | Native pixels stay visible as blocks with their true footprint, which is the point of the project | [Views and grids](/pipeline/views-and-grids) |
-| Website data are stored as physical values; colors are declared in a JSON render spec and applied in the browser | One source serves several products (Landsat: 5 products from one live source), and the colorbar comes from the same spec as the colors | [Website data](/pipeline/website-data) |
+| Every tile comes from one API, rendered on the server | The browser decodes no raster formats and holds no render specs; one code path for every image | [Tile layers](/website/tiles) |
 | Coarse data are stored on a grid of ~30 m or finer | Each native pixel keeps its footprint to within 15 m after reprojection | [Views and grids](/pipeline/views-and-grids#fine-grids-for-the-website) |
-| Large public image services are read live, not copied | No 45-gigapixel copies; the services already tile and resample | [Image-service layers](/website/image-services) |
-| COGs are read and drawn by deck.gl-raster, with shaders generated from the render specs | Decoding moves to workers and coloring to the GPU; edges land exactly on the geotransform | [COG layers](/website/cog-layers) |
-| The maps use deck.gl's `MapView`, but the app keeps its own "world" coordinates | deck.gl-raster needs a geographic view; the existing pan/zoom, axes and URL code keep working | [Map views](/website/map-views) |
+| Large public image services are read live, not copied | No 45-gigapixel copies; the services already tile and resample | [Tile layers](/website/tiles) |
+| The maps use deck.gl's `MapView`, but the app keeps its own "world" coordinates | Tiles are geographic; the existing pan/zoom, axes and URL code keep working | [Map views](/website/map-views) |
 | The grid draws all its maps on one WebGL canvas | Browsers limit the number of WebGL contexts; one canvas scales to any number of slots | [Viewer, compare and grid](/website/viewer-and-grid#one-canvas-for-the-grid) |
-| deck.gl-raster is bundled and committed, pinned to exact versions | It is a fast-changing beta; the site must not need a build to deploy | [Vendored bundle](/build/vendor) |
+| deck.gl is bundled and committed, pinned to exact versions | The site must not need a build to deploy | [Vendored bundle](/build/vendor) |
 
 ## Repository layout
 
@@ -149,14 +139,14 @@ implemented.
 | `scripts/website/` | `build_catalog.py`, `Caddyfile` (local server), `vendor/` (bundle build), `benchmark/` |
 | `data/` | Downloads (not tracked, except `landmarks.json`) |
 | `figures/` | Output PNGs (not tracked) |
-| `website/` | The static site: `index.html`, `js/`, `css/`, `vendor/`; generated `catalog.json` and `image-data/` (not tracked) |
+| `website/` | The static site: `index.html`, `js/`, `css/`, `vendor/`; generated `catalog.json` (not tracked) |
 | `terraform/aws/` | Hosting infrastructure |
 | `tiler/` | The tiler service (Python, Lambda image) ([tiler](/tiler/)) |
 | `terraform/tiler/` | The tiler's infrastructure (OpenTofu module) |
 | `terraform/places/` | The place search API (Lambda behind an HTTP API) |
 | `terraform/complete/` | One deployment of everything: site, tiler, place search ([complete deployment](/build/complete)) |
 | `scripts/aws-tests/` | Tests that create and destroy real AWS resources |
-| `justfile` | `just download`, `build`, `vendor`, `docs`, `deploy`, `serve`, `prefill-lookups`, `is2` |
+| `justfile` | `just download`, `build`, `vendor`, `docs`, `deploy`, `serve`, `prefill-lookups` |
 | `.github/workflows/` | `docs.yml`: builds the docs on pull requests, publishes them to GitHub Pages from `main` |
 | `docs/` | This documentation (VitePress): `just docs` or `npm run dev` in `docs/`; published on [GitHub Pages](/build/docs-site) |
 | `CHANGELOG.md` | Changes by version |

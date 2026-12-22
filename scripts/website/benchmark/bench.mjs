@@ -2,28 +2,33 @@
 //
 //   node bench.mjs [--runs 5] [--latency 40] [--out results.json] [--products a/b,c/d] [--only REGEX] NAME=URL ...
 //
-// e.g. node bench.mjs before=http://localhost:8001/ after=http://localhost:8000/
+// e.g. node bench.mjs before=https://<prod site>/ after=https://<dev site>/
 //
-// Each URL is a copy of website/ (same catalog.json and image-data/). For each
-// scenario and site, a fresh browser context opens the page and the script
-// drives it through window.app (see main.js), timing until the maps settle:
-// no tile requests pending and every deck.gl layer loaded, for 300 ms.
+// Each URL is a deployment of website/ whose catalog has the products below
+// (same ids; how each draws them may differ, e.g. the browser rendering raw
+// values before the tile API, server-rendered tiles after). For each
+// scenario and site, a fresh browser opens the page and the script drives it
+// through window.app (see main.js), timing until the maps settle: no tile
+// requests pending and every deck.gl layer loaded, for 300 ms.
 //
-// Scenarios (COG products, --products; see fixtures.py for the fixture products):
+// Products (--products) are "<dataset>/<product>[@<time>]": times are pinned so
+// both sites draw the same timestep.
+// Scenarios:
 //   load:<product>   cold page load of the viewer at the full extent
 //   zoom:<product>   then four zoom-ins by 2x, settling after each
 //   pan:<product>    then a 3 s drag across the map at that zoom (frame times)
-//   switch           stepping through five Landsat products (one shared COG)
-//   grid             a 2 x 2 grid of four COG products
+//   switch           stepping through five Landsat products (same date)
+//   grid             a 2 x 2 grid of four products
 //   payload          JavaScript and wasm loaded by the page (bytes, gzipped bytes)
 //
-// Reported per run: wall time to settle, bytes and count of requests to
-// image-data/ (the COGs), main-thread long tasks (> 50 ms, total blocking
-// time), and for pan the frame-time distribution. `--latency` adds that many
-// ms of round-trip latency to every request (Chrome DevTools throttling),
-// a rough stand-in for a CDN.
+// Reported per run: wall time to settle; data requests and bytes (every
+// request the page makes outside its own site, plus its image-data/: tiles,
+// COGs, searches; not fonts, scripts or styles) and the number of hosts they went to; main-thread long tasks
+// (> 50 ms, total blocking time); for pan the frame-time distribution.
+// `--latency` adds that many ms of round-trip latency to every request (Chrome
+// DevTools throttling).
 
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 
@@ -36,13 +41,25 @@ const RUNS = +opt("runs", 5);
 const LATENCY = +opt("latency", 0);
 const OUT = opt("out", null);
 const ONLY = opt("only", null); // regular expression of scenario labels to run
+// A Chromium of your own (--chrome or CHROME), else Playwright's.
 const CHROME = opt("chrome", process.env.CHROME ?? "/opt/pw-browsers/chromium-1194/chrome-linux/chrome");
-const PRODUCTS = opt("products", "landsat/truecolor,ct-impervious-2023/classes,fixtures/jpeg,fixtures/dem,fixtures/tracks").split(",");
-const sites = args.map((a) => a.split("=", 2));
+const PRODUCTS = opt(
+  "products",
+  [
+    "landsat/truecolor@2024-08-27",
+    "nisar-gcov/balanced@2026-07-17",
+    "smap/sm_rootzone@2026-07-30T15:00Z",
+    "3dep/hillshade",
+    "ct-ortho/truecolor@2023",
+    "era5-land/t2m@2026-07-20T17:00Z",
+  ].join(","),
+).split(",");
+// NAME=URL, split at the first "=" (the URL may have a query, e.g. ?service.api=…).
+const sites = args.map((a) => [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)]);
 if (!sites.length) throw new Error("usage: node bench.mjs [--runs N] [--latency MS] NAME=URL ...");
 
-const SWITCH = ["landsat/truecolor", "landsat/cir", "landsat/veg", "landsat/urban", "landsat/lst"];
-const GRID = ["landsat/truecolor", "fixtures/jpeg", "fixtures/dem", "prism/tmean"];
+const SWITCH = ["landsat/truecolor@2024-08-27", "landsat/cir", "landsat/veg", "landsat/urban", "landsat/lst"];
+const GRID = ["landsat/truecolor@2024-08-27", "ct-ortho/truecolor@2023", "3dep/hillshade", "naip/truecolor@2023"];
 
 // #region instrument
 // In-page helpers, installed before the app's scripts run.
@@ -81,10 +98,6 @@ function instrument() {
     const lm = deck.layerManager;
     return !!lm && lm.getLayers().every((l) => l.isLoaded);
   };
-  window.__cogBytes = () => {
-    const rs = performance.getEntriesByType("resource").filter((r) => r.name.includes("/image-data/"));
-    return { requests: rs.length, bytes: rs.reduce((s, r) => s + (r.transferSize || r.encodedBodySize || 0), 0) };
-  };
 }
 // #endregion instrument
 
@@ -116,23 +129,55 @@ async function settle(page, { minStarted = 1, fromLoad = false, timeout = 120000
 }
 // #endregion settle
 
+// #region data-requests
+/**
+ * Data requests of a page (tiles, COG ranges, searches): those outside the site's own origin, and
+ * its image-data/. Counted from the network (Playwright), so cross-origin sizes are known too.
+ */
+function watchData(context, site) {
+  const origin = new URL(site).origin;
+  const data = { requests: 0, bytes: 0, hosts: new Set() };
+  context.on("requestfinished", async (req) => {
+    const url = new URL(req.url());
+    if (url.protocol === "data:" || (url.origin === origin && !url.pathname.includes("/image-data/"))) return;
+    if (["document", "font", "script", "stylesheet"].includes(req.resourceType())) return; // e.g. web fonts
+    data.requests++;
+    data.hosts.add(url.host);
+    try {
+      data.bytes += (await req.sizes()).responseBodySize;
+    } catch {
+      // the page closed first
+    }
+  });
+  return data;
+}
+// #endregion data-requests
+
 async function snapshot(page) {
-  return page.evaluate(() => ({ ...window.__cogBytes(), longTasks: window.__bench.longTasks.slice(), t: performance.now() }));
+  const data = page.__data;
+  return {
+    requests: data.requests,
+    bytes: data.bytes,
+    hosts: new Set(data.hosts),
+    ...(await page.evaluate(() => ({ longTasks: window.__bench.longTasks.slice(), t: performance.now() }))),
+  };
 }
 
 function delta(a, b) {
   const lt = b.longTasks.slice(a.longTasks.length);
   return {
-    cogRequests: b.requests - a.requests,
-    cogBytes: b.bytes - a.bytes,
+    dataRequests: b.requests - a.requests,
+    dataBytes: b.bytes - a.bytes,
+    hosts: [...b.hosts].filter((h) => !a.hosts?.has(h)).length,
     longTasks: lt.length,
     blockingMs: lt.reduce((s, d) => s + Math.max(0, d - 50), 0),
   };
 }
 
-async function newPage(browser) {
+async function newPage(browser, site) {
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const page = await context.newPage();
+  page.__data = watchData(context, site);
   page.on("pageerror", (e) => console.error(`  [pageerror] ${e.message}`));
   await page.addInitScript(instrument);
   if (LATENCY) {
@@ -151,14 +196,14 @@ async function newPage(browser) {
 const scenarios = {
   /** Script and wasm bytes the page loads (decoded, and gzipped as a CDN would send them). */
   async payload(browser, url) {
-    const { context, page } = await newPage(browser);
+    const { context, page } = await newPage(browser, url);
     const bodies = [];
     page.on("response", (r) => {
       if (/\.(m?js|wasm)(\?|$)|\/\+esm$/.test(r.url())) bodies.push(r.body().then((b) => [r.url(), b], () => null));
     });
-    await page.goto(`${url}#a=${PRODUCTS[0]}`);
+    await page.goto(`${url}#a=${encodeURIComponent(PRODUCTS[0])}`);
     await settle(page, { fromLoad: true });
-    // Each URL once (decoder workers each load the worker script and wasm).
+    // Each URL once (a worker may load its script more than once).
     const files = [...new Map((await Promise.all(bodies)).filter(Boolean)).entries()];
     await context.close();
     return {
@@ -169,18 +214,18 @@ const scenarios = {
   },
 
   async load(browser, url, product) {
-    const { context, page } = await newPage(browser);
-    await page.goto(`${url}#a=${product}`);
+    const { context, page } = await newPage(browser, url);
+    await page.goto(`${url}#a=${encodeURIComponent(product)}`);
     const s = await settle(page, { fromLoad: true });
     const snap = await snapshot(page);
     await context.close();
     // settleMs: from navigation start (the page's time origin)
-    return { settleMs: s.at, ...delta({ requests: 0, bytes: 0, longTasks: [] }, snap) };
+    return { settleMs: s.at, ...delta({ requests: 0, bytes: 0, hosts: new Set(), longTasks: [] }, snap) };
   },
 
   async zoom(browser, url, product) {
-    const { context, page } = await newPage(browser);
-    await page.goto(`${url}#a=${product}`);
+    const { context, page } = await newPage(browser, url);
+    await page.goto(`${url}#a=${encodeURIComponent(product)}`);
     await settle(page, { fromLoad: true });
     const a = await snapshot(page);
     let ms = 0;
@@ -195,8 +240,8 @@ const scenarios = {
   },
 
   async pan(browser, url, product) {
-    const { context, page } = await newPage(browser);
-    await page.goto(`${url}#a=${product}`);
+    const { context, page } = await newPage(browser, url);
+    await page.goto(`${url}#a=${encodeURIComponent(product)}`);
     await settle(page, { fromLoad: true });
     await page.evaluate(() => window.app.viewer.zoomBy(3));
     await settle(page, { minStarted: 0 });
@@ -241,8 +286,8 @@ const scenarios = {
   },
 
   async switch(browser, url) {
-    const { context, page } = await newPage(browser);
-    await page.goto(`${url}#a=${SWITCH[0]}`);
+    const { context, page } = await newPage(browser, url);
+    await page.goto(`${url}#a=${encodeURIComponent(SWITCH[0])}`);
     await settle(page, { fromLoad: true });
     const a = await snapshot(page);
     let ms = 0;
@@ -256,10 +301,10 @@ const scenarios = {
   },
 
   async grid(browser, url) {
-    const { context, page } = await newPage(browser);
-    await page.goto(`${url}#tab=grid&cols=2&g=${GRID.join("|")}`);
+    const { context, page } = await newPage(browser, url);
+    await page.goto(`${url}#tab=grid&cols=2&g=${GRID.map(encodeURIComponent).join("|")}`);
     const s = await settle(page, { minStarted: 4, fromLoad: true });
-    const r = { settleMs: s.at, ...delta({ requests: 0, bytes: 0, longTasks: [] }, await snapshot(page)) };
+    const r = { settleMs: s.at, ...delta({ requests: 0, bytes: 0, hosts: new Set(), longTasks: [] }, await snapshot(page)) };
     await context.close();
     return r;
   },
@@ -272,7 +317,7 @@ const median = (xs) => {
 
 const launch = () =>
   chromium.launch({
-    executablePath: CHROME,
+    executablePath: existsSync(CHROME) ? CHROME : undefined,
     args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
   });
 const jobs = [

@@ -1,11 +1,9 @@
 import { Animation } from "./animation.js";
 import { loadCatalog } from "./catalog.js";
-import { onCogOpened } from "./cog.js";
 import { initCredentialsDialog, loadEnv, onCredentialsChange } from "./env.js";
 import { Grid } from "./grid.js";
 import { fitLatitudeAxis } from "./mapview.js";
-import { Icesat2 } from "./icesat2.js";
-import { Place, SearchBox, TOOLS, ToolsMenu } from "./location.js";
+import { Place, SearchBox } from "./location.js";
 import { isOpen } from "./picker.js";
 import { decodeSel, encodeSel } from "./slot.js";
 import { calendarOpen } from "./timecontrol.js";
@@ -24,7 +22,7 @@ document.getElementById("shortcuts-button").addEventListener("click", () => shor
 // Footer copyright year, kept current (index.html has the year of the last edit).
 document.getElementById("copyright-year").textContent = new Date().getFullYear();
 
-const TABS = ["viewer", "grid", "animation", "icesat2"]; // the last are location-specific tools (location.js TOOLS)
+const TABS = ["viewer", "grid", "animation"];
 
 // Selections in the URL hash: "<dataset>/<product>[@<time>[..<end>]][;option=value...]"
 // (see slot.js; an "@<view>" suffix from older links is ignored).
@@ -44,7 +42,7 @@ async function main() {
   if (catalog.isEmpty) {
     return fatal(
       "No images in the catalog.",
-      "Run the datasets' <code>create-cog.py</code> / <code>website-layers.py</code> scripts, then re-run <code>uv run scripts/website/build_catalog.py</code>.",
+      "Run the datasets' <code>website-layers.py</code> scripts, then re-run <code>uv run scripts/website/build_catalog.py</code>.",
     );
   }
 
@@ -57,15 +55,8 @@ async function main() {
   const viewer = new Viewer(document.getElementById("viewer"), catalog, place);
   const grid = new Grid(document.getElementById("grid"), catalog, place);
   const animation = new Animation(document.getElementById("animation"), catalog, place);
-  const icesat2 = new Icesat2(document.getElementById("icesat2"), catalog);
-  window.app = { catalog, place, viewer, grid, animation, icesat2 }; // for debugging from the console
-  // #region cog-opened
-  // COG layers join the maps once their headers are read.
-  onCogOpened(() => {
-    viewer.update();
-    grid.update();
-    animation.update();
-  });
+  window.app = { catalog, place, viewer, grid, animation }; // for debugging from the console
+  // #region credentials-change
   // Entering or clearing an API key unlocks / locks datasets everywhere.
   onCredentialsChange(() => {
     for (const k of ["a", "b"]) viewer.slots[k].refresh(0), viewer.slotChanged(k);
@@ -73,7 +64,7 @@ async function main() {
     grid.update();
     animation.refresh();
   });
-  // #endregion cog-opened
+  // #endregion credentials-change
 
   // #region url-restore
   // ----- restore state from the URL -----------------------------------
@@ -95,7 +86,6 @@ async function main() {
     });
   }
   if (params.get("anim")) animation.restore(params.get("anim"), params.get("from"), params.get("to"));
-  if (params.get("beam")) icesat2.restore(params.get("beam"));
   // #endregion url-restore
 
   // ----- tabs -----------------------------------------------------------
@@ -114,18 +104,15 @@ async function main() {
       viewer.matchView(animation.viewState);
     }
     tab = name;
-    // Roving tabindex: the selected tab is the tab stop (the Viewer's while a location tool is open).
-    const stop = TABS.slice(0, tabs.length).includes(name) ? name : "viewer";
+    // Roving tabindex: the selected tab is the tab stop.
     tabs.forEach((t) => {
       t.setAttribute("aria-selected", t.dataset.tab === name);
-      t.tabIndex = t.dataset.tab === stop ? 0 : -1;
+      t.tabIndex = t.dataset.tab === name ? 0 : -1;
     });
-    tools.render();
     for (const t of TABS) document.getElementById(t).hidden = name !== t;
     document.body.classList.toggle("grid-active", name === "grid");
     grid.setActive(name === "grid");
     animation.setActive(name === "animation");
-    icesat2.setActive(name === "icesat2");
     if (name === "viewer") viewer.update();
     saveState();
   };
@@ -143,23 +130,17 @@ async function main() {
     showTab(t.dataset.tab);
   });
 
-  // ----- place search and location-specific tools -----------------------------
-  const isTool = (name) => TOOLS.some((t) => t.id === name);
-  const tools = new ToolsMenu(document.getElementById("tools-menu"), place, {
-    open: (id) => showTab(id),
-    active: () => (isTool(tab) ? tab : null),
-  });
+  // ----- place search ---------------------------------------------------------
   // Suggestions are biased towards the center of the map in view.
   const centerOf = (b) => b && [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
   new SearchBox(document.getElementById("place-search"), place, {
     near: () => centerOf(tab === "grid" ? grid.bounds : tab === "animation" ? animation.bounds : viewer.bounds),
   });
-  // A new place: every map goes there; a tool not made for it closes.
+  // A new place: every map goes there.
   place.onChange(() => {
     viewer.reset();
     grid.reset();
     animation.reset();
-    if (isTool(tab) && !tools.toolsFor(place.current).some((t) => t.id === tab)) showTab("viewer");
     saveState();
   });
 
@@ -211,7 +192,6 @@ async function main() {
       if (an.from) p.set("from", an.from);
       if (an.to) p.set("to", an.to);
     }
-    if (icesat2.state) p.set("beam", icesat2.state);
     if (place.current?.id !== "new-haven") p.set("loc", place.encode());
     const hash = p.toString();
     if (hash !== lastHash) {
@@ -222,7 +202,6 @@ async function main() {
   viewer.onChange = saveState;
   grid.onChange = saveState;
   animation.onChange = saveState;
-  icesat2.onChange = saveState;
   // #endregion url-save
 
   showTab(TABS.includes(params.get("tab")) ? params.get("tab") : "viewer", { carry: false });

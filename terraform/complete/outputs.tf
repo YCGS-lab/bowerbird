@@ -61,3 +61,8 @@ output "tiler_guard" {
   description = "Cost guard: alert topic, kill switch function (us-east-1) and budget."
   value       = module.tiler.guard
 }
+
+output "tiler_pmtiles" {
+  description = "PMTiles buckets and Batch queues per deployment (null without tiler_pmtiles); scripts/pmtiles/submit.py --config"
+  value       = module.tiler.pmtiles
+}

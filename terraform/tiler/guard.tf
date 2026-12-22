@@ -22,6 +22,7 @@ locals {
   guard_distributions = concat([aws_cloudfront_distribution.this.id], var.guard_extra_distribution_ids)
   guard_functions = concat(
     [for m in [module.nasa, module.noaa, module.ecmwf] : { name = m.function_name, region = m.region }],
+    [for m in [module.nasa, module.noaa, module.ecmwf] : { name = m.router_function_name, region = m.region } if m.router_function_name != null],
     var.guard_extra_functions,
   )
   guard_apis = var.guard ? var.guard_extra_apis : []

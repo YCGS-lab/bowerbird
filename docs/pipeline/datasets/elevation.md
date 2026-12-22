@@ -61,6 +61,7 @@ from degrees × 111 320 × cos(lat) east-west and × 110 574 north-south.
 ASTER's hillshade is computed once, on the native ~30 m grid, and stored as
 a second band of the COG (`shade=dict(..., precomputed=True)` in the render
 spec). Shading then follows the native pixels, and the browser's GPU path
-needs no neighbor access. The browser computes hillshades only for the
-ArcGIS DEMs, on the CPU; see [COG layers](/website/cog-layers#what-is-not-supported).
+needed no neighbor access
+([as of bc319a9](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/docs/website/cog-layers.md#what-is-not-supported)). The website
+now shows the tile API's rendering instead.
 :::

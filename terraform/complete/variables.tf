@@ -40,8 +40,14 @@ variable "extra_tags" {
   default     = {}
 }
 
+variable "tiler_cors_origins" {
+  description = "CORS origins of the tiler's API: [\"*\"] (default) makes it public, any site may use it; null allows only the website and extra_cors_origins. Authentication, if needed later: docs/tiler/single-api.md."
+  type        = list(string)
+  default     = ["*"]
+}
+
 variable "extra_cors_origins" {
-  description = "Origins allowed to call the tiler besides the website, e.g. a local copy of the site for testing."
+  description = "Origins allowed to call the place search (and the tiler, with tiler_cors_origins = null) besides the website, e.g. a local copy of the site for testing."
   type        = list(string)
   default     = []
 }
@@ -68,6 +74,36 @@ variable "tiler_packaging" {
   description = "Tiler Lambda packaging: zip (managed Python runtime; default) or image (container images in ECR)"
   type        = string
   default     = "zip"
+}
+
+variable "tiler_upstream_mode" {
+  description = "Outside providers' tiles (Planetary Computer, Esri, GIBS): proxy (fetched by the tiler, cached in CloudFront) or redirect"
+  type        = string
+  default     = "proxy"
+}
+
+variable "tiler_router" {
+  description = "A router Lambda in front of each regional tiler (needs tiler_packaging = \"zip\"): metadata, outside providers and PMTiles start in about a second, without the tiler"
+  type        = bool
+  default     = true
+}
+
+variable "tiler_router_memory" {
+  description = "Router Lambda memory (MB)"
+  type        = number
+  default     = 1024
+}
+
+variable "tiler_pmtiles" {
+  description = "Hybrid tiles: a PMTiles bucket and AWS Batch build environment per region; pre-generated tiles are served before rendering"
+  type        = bool
+  default     = false
+}
+
+variable "tiler_pmtiles_batch_max_vcpus" {
+  description = "Per region: vCPUs of PMTiles builds running at once"
+  type        = number
+  default     = 32
 }
 
 variable "tiler_keep_versions" {

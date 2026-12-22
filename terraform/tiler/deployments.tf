@@ -50,13 +50,39 @@ locals {
   architecture = var.image_platform == "linux/arm64" ? "arm64" : "x86_64"
 
   # region common-env
-  common_env = {
+  common_env = merge({
     YCGS_ORIGIN_VERIFY       = random_password.origin_verify.result
     YCGS_CORS_ORIGINS        = join(",", var.cors_origins)
     TITILER_CMR_CORS_ORIGINS = join(",", var.cors_origins)
+    }, var.ogc ? {
+    YCGS_UPSTREAM_MODE = var.upstream_mode
+  } : {})
+  # Per deployment: its name (the dispatcher renders only its own products),
+  # features, and the region's PMTiles index (hybrid).
+  deployment_env = {
+    for k in ["nasa", "noaa", "ecmwf"] : k => merge(
+      { YCGS_DEPLOYMENT = k },
+      var.ogc ? { YCGS_FEATURES = join(",", concat(k == "nasa" ? ["cmr"] : [], ["ogc"])) } : {},
+      var.pmtiles ? { YCGS_PMTILES_INDEX = "s3://${local.pmtiles_buckets[k]}/index.json" } : {},
+    )
   }
   # endregion common-env
 }
+
+# region single-api-checks
+resource "terraform_data" "single_api_checks" {
+  lifecycle {
+    precondition {
+      condition     = !var.router || (var.ogc && var.packaging == "zip")
+      error_message = "router needs ogc = true and packaging = \"zip\"."
+    }
+    precondition {
+      condition     = !var.pmtiles || var.ogc
+      error_message = "pmtiles (the hybrid dispatcher) needs ogc = true."
+    }
+  }
+}
+# endregion single-api-checks
 
 # region image-build
 # Build the image once per content hash and push it to each region's repository
@@ -108,7 +134,7 @@ resource "terraform_data" "zip" {
     }
     command = <<-EOT
       set -euo pipefail
-      [ -f "$OUT/tiler.zip" ] && { echo "$OUT/tiler.zip exists"; exit 0; }
+      [ -f "$OUT/tiler.zip" ] && [ -f "$OUT/router.zip" ] && { echo "$OUT/tiler.zip exists"; exit 0; }
       docker buildx build --platform "$PLATFORM" --target zip --output "type=local,dest=$OUT" .
     EOT
   }
@@ -140,6 +166,9 @@ module "nasa" {
   zip_tag                = local.zip_args.zip_tag
   architecture           = local.architecture
   memory_size            = var.lambda_memory["nasa"]
+  router                 = var.router
+  router_memory_size     = var.router_memory
+  read_buckets           = var.pmtiles ? [local.pmtiles_buckets["nasa"]] : []
   snap_start             = var.snap_start["nasa"]
   keep_versions          = var.keep_versions
   lookup_cache           = true # CMR granule searches
@@ -147,8 +176,7 @@ module "nasa" {
   throttling_rate_limit  = var.throttling_rate_limit
   throttling_burst_limit = var.throttling_burst_limit
   secret_arns            = [aws_secretsmanager_secret.earthdata.arn]
-  environment = merge(local.common_env, {
-    YCGS_FEATURES                          = "cmr"
+  environment = merge(local.common_env, { YCGS_FEATURES = "cmr" }, local.deployment_env["nasa"], {
     TITILER_CMR_EARTHDATA_S3_DIRECT_ACCESS = "TRUE"
     # A new secret version publishes a new Lambda version, which re-reads it.
     YCGS_SECRET_VERSION = aws_secretsmanager_secret_version.earthdata.version_id
@@ -168,13 +196,16 @@ module "noaa" {
   zip_tag                = local.zip_args.zip_tag
   architecture           = local.architecture
   memory_size            = var.lambda_memory["noaa"]
+  router                 = var.router
+  router_memory_size     = var.router_memory
+  read_buckets           = var.pmtiles ? [local.pmtiles_buckets["noaa"]] : []
   snap_start             = var.snap_start["noaa"]
   keep_versions          = var.keep_versions
   lookup_cache           = true # GOES scan listings
   reserved_concurrency   = lookup(var.reserved_concurrency, "noaa", null)
   throttling_rate_limit  = var.throttling_rate_limit
   throttling_burst_limit = var.throttling_burst_limit
-  environment            = local.common_env
+  environment            = merge(local.common_env, local.deployment_env["noaa"])
 }
 # endregion noaa
 
@@ -190,13 +221,16 @@ module "ecmwf" {
   zip_tag                = local.zip_args.zip_tag
   architecture           = local.architecture
   memory_size            = var.lambda_memory["ecmwf"]
+  router                 = var.router
+  router_memory_size     = var.router_memory
+  read_buckets           = var.pmtiles ? [local.pmtiles_buckets["ecmwf"]] : []
   snap_start             = var.snap_start["ecmwf"]
   keep_versions          = var.keep_versions
   reserved_concurrency   = lookup(var.reserved_concurrency, "ecmwf", null)
   throttling_rate_limit  = var.throttling_rate_limit
   throttling_burst_limit = var.throttling_burst_limit
   secret_arns            = [aws_secretsmanager_secret.cds.arn]
-  environment = merge(local.common_env, {
+  environment = merge(local.common_env, local.deployment_env["ecmwf"], {
     YCGS_SECRET_VERSION = aws_secretsmanager_secret_version.cds.version_id
   })
 }

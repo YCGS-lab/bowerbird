@@ -42,3 +42,8 @@ output "snap_start" {
 output "package_type" {
   value = var.package_type
 }
+
+output "router_function_name" {
+  description = "Router Lambda (null without the router)"
+  value       = var.router ? aws_lambda_function.router[0].function_name : null
+}

@@ -243,8 +243,7 @@ main:focus {
   visibility: visible;
 }
 
-.ps-list,
-.tools-list {
+.ps-list {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
@@ -258,8 +257,7 @@ main:focus {
   box-shadow: 0 10px 30px rgba(0, 30, 60, 0.22);
 }
 
-.ps-item,
-.tools-item {
+.ps-item {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -273,8 +271,7 @@ main:focus {
 }
 
 .ps-item:hover,
-.ps-item.active,
-.tools-item:hover {
+.ps-item.active {
   background: var(--gray-100);
 }
 
@@ -287,18 +284,13 @@ main:focus {
   color: #c79100;
 }
 
-.ps-note,
-.tools-note {
+.ps-note {
   padding: 6px 8px;
   color: var(--muted);
   font-size: 0.8667rem;
 }
 
-/* ---------- location-specific tools menu ---------- */
-
-.tools-menu {
-  position: relative;
-}
+/* ---------- header pills ---------- */
 
 .pill {
   white-space: nowrap;
@@ -313,38 +305,6 @@ main:focus {
 
 .pill:hover {
   background: rgba(255, 255, 255, 0.12);
-}
-
-.tools-button.active {
-  border-color: var(--blue-light);
-}
-
-.tools-list {
-  left: auto;
-  width: 300px;
-}
-
-.tools-head {
-  padding: 6px 8px 2px;
-  color: var(--yale-blue);
-  font-size: 0.8rem;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.tools-item {
-  justify-content: space-between;
-}
-
-.tools-item.active {
-  background: var(--accent-soft);
-  font-weight: 500;
-}
-
-.tools-where {
-  color: var(--muted);
-  font-size: 0.8rem;
 }
 
 main {
@@ -1209,6 +1169,12 @@ main {
   white-space: pre-line;
 }
 
+.key-note {
+  font-size: 0.8rem;
+  color: var(--muted);
+  max-width: 28em;
+}
+
 /* ---------- grid ---------- */
 
 #grid {
@@ -1917,8 +1883,7 @@ body.grid-active .tc-advanced {
 
 /* ---------- animation ---------- */
 
-#animation,
-#icesat2 {
+#animation {
   height: calc(100vh - var(--footer-h));
   display: flex;
   flex-direction: column;
@@ -2052,60 +2017,6 @@ body.grid-active .tc-advanced {
 
 /* ---------- ICESat-2 ---------- */
 
-.is2-body {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(320px, 2fr) 3fr;
-  gap: 16px;
-}
-
-.is2-left,
-.is2-right {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  min-width: 0;
-}
-
-.is2-lines {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.is2-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 10px 4px 6px;
-  border: 1px solid var(--control-border);
-  border-left: 4px solid var(--line);
-  border-radius: 2px;
-  background: var(--panel);
-  text-align: left;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.is2-line[aria-pressed="true"] {
-  border-color: var(--line);
-  box-shadow: 0 0 0 2px var(--line) inset;
-  background: var(--blue-soft);
-}
-
-.is2-num {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--line);
-  color: var(--line-ink, #fff); /* black or white by the beam color's luminance (WCAG 1.4.3) */
-  font-weight: 700;
-}
-
 /* ICESat-2 photon classes: legend entries that show / hide the class in the profile */
 .lg-toggle {
   padding: 2px 4px;
@@ -2129,102 +2040,11 @@ body.grid-active .tc-advanced {
   background: transparent !important;
 }
 
-.is2-map-frame {
-  flex: 1;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  padding: 8px 10px 4px 0;
-}
-
-#is2-map {
-  background: var(--gray-300);
-}
-
-.is2-arrow {
-  position: absolute;
-  left: -14px;
-  top: -20px;
-  z-index: 3;
-  width: 28px;
-  height: 34px;
-  transform-origin: 14px 20px;
-  cursor: grab;
-  touch-action: none;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
-}
-
-.is2-arrow path {
-  fill: var(--line);
-  stroke: #fff;
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-}
-
-.is2-arrow.dragging {
-  cursor: grabbing;
-}
-
-.is2-arrow:focus-visible {
-  outline: 2px solid var(--yale-blue);
-  outline-offset: 2px;
-}
-
-.is2-map-options {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 18px;
-  font-size: 0.8667rem;
-}
-
-.is2-plot {
-  position: relative;
-  flex: 1;
-  min-height: 220px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 2px;
-}
-
-#is2-profile {
-  position: absolute;
-  inset: 0;
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.is2-under {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 0.8667rem;
-}
-
-.is2-readout .muted,
-.is2-help {
-  color: var(--muted);
-}
-
-.is2-help {
-  font-size: 0.8rem;
-  margin: 0;
-}
-
 .swatch.round {
   border-radius: 50%;
 }
 
-.is2-title .title {
-  font-size: 1.3333rem;
-}
-
 @media (max-width: 900px) {
-  .is2-body {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(300px, 1fr) minmax(320px, 1fr);
-  }
 }
 
 /* ---------- small screens and high zoom (WCAG 1.4.10 Reflow) ----------
@@ -2284,8 +2104,7 @@ body.grid-active .tc-advanced {
   }
 
   #viewer,
-  #animation,
-  #icesat2 {
+  #animation {
     height: auto;
     padding: 10px 12px;
   }
@@ -2294,8 +2113,7 @@ body.grid-active .tc-advanced {
     padding: 10px 12px 24px;
   }
 
-  .viewer-frame,
-  .is2-map-frame {
+  .viewer-frame {
     flex: none;
     height: max(260px, 60vh);
   }

@@ -9,9 +9,7 @@ pixels of the window, building an RGBA array. That function still exists,
 unchanged, for the raw tiles of every live source (ArcGIS, Planetary
 Computer mosaics, titiler-cmr, the tiler) and the Zarr grids:
 
-::: code-group
-<<< @/../website/js/tiles.js#cpu-colorize [website/js/tiles.js#cpu-colorize]
-:::
+- [website/js/tiles.js#cpu-colorize](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/website/js/tiles.js#L257-L329) (as of `bc319a9`)
 
 Identity products on COGs (JPEG imagery) went through a helper that is now
 gone:
@@ -81,11 +79,9 @@ types, side by side with the CPU version:
 | colormap | `normalizer`, `colors[floor(t·N)]`, under/over; hillshade by `hillshade()` on the window | same; colors from a 256 × 1 texture; only stored hillshades |
 | categorical | `lut[value]` | 256 × 1 texture indexed by the code |
 
-::: code-group
-<<< @/../website/js/cog.js#compile-colormap [website/js/cog.js#compile-colormap]
-<<< @/../website/js/cog.js#normalize-glsl [website/js/cog.js#normalize-glsl]
-<<< @/../website/js/cog.js#glsl-expr [website/js/cog.js#glsl-expr]
-:::
+- [website/js/cog.js#compile-colormap](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/website/js/cog.js#L354-L369) (as of `bc319a9`)
+- [website/js/cog.js#normalize-glsl](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/website/js/cog.js#L241-L256) (as of `bc319a9`)
+- [website/js/cog.js#glsl-expr](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/website/js/cog.js#L218-L229) (as of `bc319a9`)
 
 ### Matching the old output
 
@@ -122,7 +118,7 @@ specs, so `cog.js` generates its own:
   Zarr grids are still colored by `colorize` on the CPU, including
   hillshades computed in the browser for the lidar and 3DEP DEMs. The
   render specs therefore have two implementations, which must be kept in
-  step. See [Image-service layers](/website/image-services#cpu-coloring).
+  step. See [Image-service layers](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/docs/website/image-services.md#cpu-coloring).
 - **Hillshades computed from a COG's elevation band** are no longer
   supported. No COG used them; `compile` throws an error if a spec asks.
 

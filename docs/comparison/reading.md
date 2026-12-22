@@ -74,10 +74,8 @@ therefore read no new bytes.
 deck.gl-raster's `COGLayer` owns the reading. `cog.js` opens each file once
 and supplies the tile loader:
 
-::: code-group
-<<< @/../website/js/cog.js#open-cogs [website/js/cog.js#open-cogs]
-<<< @/../website/js/cog.js#load-tile [website/js/cog.js#load-tile]
-:::
+- [website/js/cog.js#open-cogs](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/website/js/cog.js#L53-L78) (as of `bc319a9`)
+- [website/js/cog.js#load-tile](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/website/js/cog.js#L122-L173) (as of `bc319a9`)
 
 | | Before | After |
 |---|---|---|
@@ -110,12 +108,10 @@ After, deck.gl-raster's traversal decides per tile. A bug in v0.8.1 sizes
 screen pixels for a 256-px world and so picks overviews up to twice as
 coarse. `FinerCOGLayer` corrects it:
 
-::: code-group
-<<< @/../website/js/cog.js#finer-cog-layer [website/js/cog.js#finer-cog-layer]
-:::
+- [website/js/cog.js#finer-cog-layer](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/website/js/cog.js#L454-L493) (as of `bc319a9`)
 
 (Its `reloadAll` override, added in 0.8, is for retrying failed tiles; see
-[COG layers](/website/cog-layers#failed-tiles-and-retries).) On the
+[COG layers](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/docs/website/cog-layers.md#failed-tiles-and-retries).) On the
 impervious-surface COG at the full extent, both versions now read
 the 10.65 m overview. Before the fix, the new version read 21.3 m, and thin
 roads vanished from the image.
@@ -164,6 +160,4 @@ geotiff.js handled multi-band LERC tiles correctly. deck.gl-raster 0.8.1
 does not: it returns all bands in one array and mislabels the layout. The
 new loader has to unpack them:
 
-::: code-group
-<<< @/../website/js/cog.js#band-arrays [website/js/cog.js#band-arrays]
-:::
+- [website/js/cog.js#band-arrays](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/website/js/cog.js#L84-L103) (as of `bc319a9`)

@@ -1,14 +1,14 @@
 # Map views
 
-`website/js/mapview.js` holds what the maps share (the Viewer, the Grid, the
-Animation and the ICESat-2 tool all import it): view-state handling, the
+`website/js/mapview.js` holds what the maps share (the Viewer, the Grid and the
+Animation all import it): view-state handling, the
 selected place's marker, the loading message, the map's accessible name,
 and the HTML around a map (axes, scale bar, title, colorbar or legend).
 
 ## World view state and deck.gl's MapView <Badge type="warning" text="decision" />
 
 The app's view state is `{target: [x, y], zoom}` in
-[world coordinates](./catalog#three-coordinate-systems): `2^zoom` screen pixels
+[world coordinates](./catalog#two-coordinate-systems): `2^zoom` screen pixels
 per Web Mercator meter. deck.gl's `MapView` takes `{longitude, latitude,
 zoom}`, where zoom 0 shows the whole world in 512 pixels. Both are Web
 Mercator, so converting is a shift of the center and a constant offset of
@@ -86,41 +86,33 @@ clamps its tile zoom to `min_zoom` the same way.
 
 Every tile request calls `start()` and `end(error)`. After 250 ms with
 requests pending, "Loading…" appears; failures are counted and reported. The
-delay avoids a flicker on fast loads. COG layers, the live tile layers
-(`liveTileLayer`: ArcGIS, Planetary Computer, titiler-cmr, the tiler, and
-XYZ templates with a time or a key, such as Planet) and Zarr reads report
-through it, and the benchmark uses it to detect when a map has settled.
-Plain street-map XYZ layers (`xyzLayers`: OpenStreetMap, Esri, USGS) do
-not: their tiles neither show "Loading…" nor count as failures, and a retry
-does not touch them.
+delay avoids a flicker on fast loads. Every product's tile layer reports
+through it (street maps included, which are tile API collections like the
+rest), and the benchmark uses it to detect when a map has settled.
 
 Failures stay counted until a retry: "N tiles failed to load. Click to
 retry" is a button. `retry()` bumps `generation`, which every tile layer
 takes as its `getTileData` update trigger, and redraws. deck.gl then reloads
-the tiles in view in place: loaded image-service tiles come straight from the
-tile cache, failed ones (never cached) are requested again; COG layers
-(`FinerCOGLayer`) reload only their failed tiles. A failed Zarr read is not
-repeated until a retry.
+the tiles in view in place: loaded tiles come straight from the tile cache,
+failed ones (never cached) are requested again.
 
 Three kinds of empty map area look different:
 
 | | Look | |
 |---|---|---|
-| Failed to load | red diagonal hatching (screen space) | tiles kept as `FAILED` / `{failed: true}` until a retry |
+| Failed to load | red diagonal hatching (screen space) | tiles kept as `FAILED` until a retry |
 | No data in scene (clouds, water, fill) | gray dots on white | the footprints of the scenes drawn (STAC, CMR), under each loaded tile |
 | No scene | the background gray | everything else, and every empty area of products without footprints |
 
 ::: code-group
-<<< @/../website/js/cog.js#empty-area-patterns [website/js/cog.js#empty-area-patterns]
+<<< @/../website/js/tiles.js#empty-area-patterns [website/js/tiles.js#empty-area-patterns]
 :::
 
 Both patterns are a few lines of GLSL added to a layer's
 `DECKGL_FILTER_COLOR` hook, in screen space (`gl_FragCoord`), so they look
-the same at any zoom and tile size. Failed COG tiles use
-`FAILED_TILE_MODULE` in their render pipeline
-([COG layers](./cog-layers#failed-tiles-and-retries)); failed live tiles are
-a `FailedTileLayer`, and scene footprints a `FootprintLayer`, both in
-`tiles.js` ([Image-service layers](./image-services#live-tile-layers)). The
+the same at any zoom and tile size. Failed tiles are a `FailedTileLayer`,
+and scene footprints a `FootprintLayer`, both in `tiles.js`
+([Tile layers](./tiles#the-tile-layer)). The
 footprints come from the date search: Planetary Computer STAC items or NASA
 CMR granules ([Time](./time#which-timesteps-have-data-in-view)).
 

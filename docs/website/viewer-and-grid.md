@@ -46,8 +46,8 @@ The "no data in scene" dots and the red hatching of failed tiles
 ([Map views](./map-views#loading-state)) follow the comparison like the
 imagery:
 
-- **Footprints** are drawn under a product's bottom layer only, and not for
-  B in Opacity mode: where B has no data, A shows through, rather than a
+- **Footprints** are drawn under a product's tiles, but not for B in
+  Opacity mode: where B has no data, A shows through, rather than a
   white fill that washes A out.
 - **Shader hooks are appended, not replaced.** `FailedTileLayer` and
   `FootprintLayer` add their GLSL to `DECKGL_FILTER_COLOR` after what is
@@ -55,21 +55,19 @@ imagery:
   `MaskExtension`'s lens still apply. Both patterns keep the layer's alpha,
   so they fade with B in Opacity mode.
 
-### Comparison props per coordinate system <Badge type="warning" text="decision" />
+### Comparison props <Badge type="warning" text="decision" />
 
 ::: code-group
 <<< @/../website/js/mapview.js#overlay-props [website/js/mapview.js#overlay-props]
 :::
 
-::: warning Why the clip bounds depend on the layer
+::: warning Clipping per pixel
 `ClipExtension` compares each fragment's position with `clipBounds`, both
-in the layer's own coordinates. Most layers use longitude/latitude, so the
-swipe line is converted to a longitude. deck.gl-raster draws COG tiles as
-meshes in deck.gl's Web Mercator *common space* (512 units around the
-world), so for COG layers the line is converted to common-space x. Also,
-the extension's default for single-mesh layers is to clip whole instances
-by their anchor point, which would show or hide a whole tile at once.
-`clipByInstance: false` makes it clip per pixel. `MaskExtension` draws the
+in the layer's coordinates: longitude/latitude for every layer, so the swipe
+line is converted to a longitude. The extension's default for single-mesh
+layers is to clip whole instances by their anchor point, which would show
+or hide a whole tile at once. `clipByInstance: false` makes it clip per
+pixel. `MaskExtension` draws the
 lens into a mask texture that covers the viewport and tests each pixel against
 it, so it needs neither adjustment.
 :::

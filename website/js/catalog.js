@@ -1,4 +1,6 @@
-// The image catalog (catalog.json, written by scripts/website/build_catalog.py).
+// The image catalog (catalog.json, written by scripts/website/build_catalog.py):
+// the menu of products, each a collection of the tile API (tiles.js) with the
+// text around its map (title, colorbar, source, time controls).
 //
 // World coordinates used by the maps' pan / zoom logic, axes and scale bar:
 // EPSG:3857 meters relative to the center of the extent (Greater New Haven,
@@ -18,7 +20,6 @@ export async function loadCatalog(url = "catalog.json") {
 export class Catalog {
   constructor(data) {
     this.data = data;
-    this.sources = data.sources;
     const b = data.extent.bounds;
     this.origin = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
     this.extent = this.worldBounds(b);
@@ -31,7 +32,7 @@ export class Catalog {
     this.items = new Map(); // id -> product (with .path: ancestor labels, .parent: group)
     this.order = []; // product ids, menu order
     const walk = (node, path, parent) => {
-      if (node.layers) {
+      if (node.collection) {
         node.path = path;
         node.parent = parent;
         this.items.set(node.id, node);
@@ -73,11 +74,6 @@ export class Catalog {
     return [this.worldToLon(x), this.worldToLat(y)];
   }
 
-  /** deck.gl common space (Web Mercator, 512 units around the world) of a world x or y. */
-  worldToCommon(v, axis) {
-    return ((v + this.origin[axis]) / (2 * Math.PI * R) + 0.5) * 512;
-  }
-
   latToWorldY(lat) {
     return this.lonLatToWorld(0, lat)[1];
   }
@@ -96,18 +92,18 @@ export class Catalog {
   /** The id `step` places away from `id` among its siblings in the menu (wrapping). */
   sibling(id, step) {
     const item = this.items.get(id);
-    const sibs = item.parent ? item.parent.children.filter((c) => c.layers) : this.order.map((i) => this.items.get(i));
+    const sibs = item.parent ? item.parent.children.filter((c) => c.collection) : this.order.map((i) => this.items.get(i));
     const i = sibs.indexOf(item);
     return sibs[(i + step + sibs.length) % sibs.length].id;
   }
 
-  /** Colorbar of a product: the first layer render spec with a label. */
+  /** Colorbar of a product ({label, colors, vmin, vmax, scale, extend, under, over}), or null. */
   colorbar(p) {
-    return p.layers.map((l) => l.render).find((r) => r.type === "colormap" && r.label) ?? null;
+    return p.key ?? null;
   }
 
-  /** Attributions of a product's service layers (e.g. a basemap). */
+  /** Attributions of a product's provider (e.g. a basemap's). */
   attributions(p) {
-    return [...new Set(p.layers.map((l) => this.sources[l.source]?.attribution).filter(Boolean))];
+    return p.attribution ?? [];
   }
 }

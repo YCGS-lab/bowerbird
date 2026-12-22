@@ -85,9 +85,7 @@ function resampleSmooth(rgba, win, box, w, h) {
 After, the map tiles are drawn as they come. A deck.gl `TileLayer` with the
 URL template and `tileSize: 256` gives about the same label size:
 
-::: code-group
-<<< @/../website/js/tiles.js#xyz-layers [website/js/tiles.js#xyz-layers]
-:::
+- [website/js/tiles.js#xyz-layers](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/website/js/tiles.js#L880-L919) (as of `bc319a9`)
 
 `MapView` and the tile services share the same Web Mercator tiling, so no
 mosaicking or resampling is needed. deck.gl caches the tiles. Desaturation
@@ -131,9 +129,7 @@ geotiff.js's `readRasters`. Now that geotiff.js is gone, the bundled
 `@developmentseed/geotiff` reads every internal tile, and sparse ones raise
 "not found":
 
-::: code-group
-<<< @/../website/js/tiles.js#read-float-tiff [website/js/tiles.js#read-float-tiff]
-:::
+- [website/js/tiles.js#read-float-tiff](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/website/js/tiles.js#L116-L144) (as of `bc319a9`)
 
 ## ArcGIS tiles otherwise
 
@@ -193,11 +189,9 @@ export function productLayer(id, catalog, product, { loading, props = {} } = {})
 :::
 
 with the new layer, now shared by every tiled live source
-(`liveTileLayer`; see [Image-service layers](/website/image-services#live-tile-layers)):
+(`liveTileLayer`; see [Image-service layers](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/docs/website/image-services.md#live-tile-layers)):
 
-::: code-group
-<<< @/../website/js/tiles.js#arcgis-layer [website/js/tiles.js#arcgis-layer]
-:::
+- [website/js/tiles.js#arcgis-layer](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/website/js/tiles.js#L627-L878) (as of `bc319a9`)
 
 The libraries came from two CDNs before; now everything is imported from
 the vendored bundle:

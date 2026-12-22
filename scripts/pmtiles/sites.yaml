@@ -1,0 +1,43 @@
+# Pre-generated PMTiles for Bowerbird's bookmarked places (website/js/location.js):
+#   submit.py --config <stack's tiler_pmtiles> sites [--dry-run]
+#
+# Each product gets one Batch job (in its data region) that builds one archive
+# per place and time step, <product>/<place>-<time step>.webp.pmtiles in the
+# bucket of its deployment. Tiles: the place's bbox, or at least a 1400 x 900
+# pixel view centered on it, at every zoom from the product's min_zoom to
+# max_zoom (or `max_zoom` below).
+#
+# Budget (2026-12-02): under $5 for rendering CPU and three months of storage.
+# What fits, per the ycgs-tiler build measurements (docs/tiler/single-api.md):
+#   - every product at the time step the website opens on (the latest survey
+#     or the latest clear scene), at both places;
+#   - the benchmarks' representative time steps at New Haven;
+#   - Connecticut's earlier surveys (orthoimagery 2019 and 2016, lidar 2016);
+#   - not: Connecticut orthoimagery z19-20 (~$10 for 2023 alone: 4x the tiles
+#     per zoom), NAIP z18, more than a few days of the time series.
+
+sites:
+  new-haven: [-73.048, 41.25, -72.791, 41.358]   # the catalog's extent
+  donnelly: [-116.13, 44.7, -116.04, 44.76]      # Donnelly, ID (location.js STARRED)
+
+# Every product except basemaps and Planet (only redirected): at its
+# representative time step (products.yaml) at every place, unless listed.
+# `times`: place -> time steps (null: the product's default); a place left out
+# is not built (no data there). `max_zoom` caps the zooms built (the API
+# renders the rest).
+products:
+  landsat-*:
+    times: {new-haven: ["2024-08-27", "2026-08-17"], donnelly: ["2026-10-15"]}
+  naip-*:
+    max_zoom: 17
+    times: {new-haven: ["2023", "2025"], donnelly: ["2025"]}
+  ct-ortho-truecolor:
+    max_zoom: 18
+    times: {new-haven: ["2023", "2019", "2016"]}
+  ct-ortho-cir:
+    max_zoom: 18
+    times: {new-haven: ["2023"]}
+  ct-lidar-*:
+    times: {new-haven: ["2023", "2016"]}
+  nisar-*:
+    times: {new-haven: ["2026-07-17", "2026-10-21"], donnelly: ["2026-10-17"]}

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- One API for every map (Docs → Tiler → One API for every map): the tiler's OGC API dispatcher
+  (`/xyz/{collection}/{z}/{x}/{y}.png`, `/collections`) renders or fetches every Bowerbird
+  map, from this tiler's presets, Planetary Computer, Esri ImageServers, NASA GIBS or
+  pre-generated PMTiles; basemaps and Planet are redirected. A router Lambda per region
+  (`tiler_router`, `router.zip`) answers what needs no rendering; `tiler_pmtiles` adds
+  PMTiles buckets and AWS Batch builds next to the data (`scripts/pmtiles/`, the bookmarked
+  places in `sites.yaml`). Documented in OpenAPI 3.1 (`/openapi.json`), shown with Scalar at
+  `/docs`, where browsers opening the API's URL land. The API is public (`tiler_cors_origins`, default `["*"]`, CORS
+  headers from CloudFront); how to add JWT authentication later is in the docs.
+- The website draws every tile from that API (`services.api` in `env.json`): one tile
+  path instead of eight, one host instead of eleven, 34% less JavaScript and a deck.gl-only
+  vendor bundle (Docs → Website → One tile API: before and after). Pre-built COGs and the
+  ICESat-2 tool are removed. Some maps look different where the outside provider renders
+  them (3DEP and Connecticut lidar use Esri's color ramps).
+
 - Tiler Lambdas are zip packages on the managed Python 3.14 runtime (`tiler_packaging`,
   default `zip`; `image` keeps container images): bytecode only, boto3 from the runtime,
   dependencies unpacked to `/tmp` at init (`ycgs_titiler.lambda_entry`), uploaded to a

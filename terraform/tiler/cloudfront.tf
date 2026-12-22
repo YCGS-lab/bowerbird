@@ -23,9 +23,22 @@ locals {
   }
   shield_regions = { for k, r in local.origin_regions : k => lookup(local.shield_region_for, r, r) }
 
+  # OGC API (dispatcher): each product id starts with its dataset ("nisar-hh"),
+  # so /collections/{dataset}-* and /xyz/{dataset}-* go to the dataset's
+  # deployment; noaa (the default) serves the rest and /collections itself.
+  products     = yamldecode(file("${local.app_dir}/src/ycgs_titiler/ogc/products.yaml")).products
+  ogc_datasets = { for id, p in local.products : p.dataset => p.deployment... if p.deployment != "noaa" }
+  ogc_routes = var.ogc ? flatten([
+    for d, deps in local.ogc_datasets : [
+      { path = "/collections/${d}-*", origin = deps[0] },
+      { path = "/xyz/${d}-*", origin = deps[0] },
+    ]
+  ]) : []
+
   routes = concat(
     [{ path = "/cmr/*", origin = "nasa" }],
     [for id, ds in local.catalog.datasets : { path = "/datasets/${id}/*", origin = ds.deployment }],
+    local.ogc_routes,
   )
 
   cors_any = contains(var.cors_origins, "*")
@@ -34,15 +47,25 @@ locals {
 
 # region viewer-host
 # Pass the viewer's Host on (API Gateway needs its own Host header), so URLs
-# the app builds (TileJSON) point at CloudFront.
+# the app builds (TileJSON) point at CloudFront. With the OGC API, a browser
+# opening the root (Accept: text/html) is sent to the documentation (/docs);
+# other clients get the JSON landing page. Done here, before the cache, so
+# the cache key needs no Accept header.
 resource "aws_cloudfront_function" "viewer_host" {
   name    = "${var.name}-viewer-host"
   runtime = "cloudfront-js-2.0"
-  comment = "Copy Host to X-YCGS-Host"
+  comment = "Copy Host to X-YCGS-Host; browsers on / to /docs"
   publish = true
   code    = <<-EOT
     function handler(event) {
       var request = event.request;
+      %{if var.ogc~}
+      var accept = request.headers.accept;
+      if (request.uri === '/' && accept && accept.value.indexOf('text/html') !== -1) {
+        return { statusCode: 302, statusDescription: 'Found',
+                 headers: { location: { value: '/docs' }, 'cache-control': { value: 'max-age=300' } } };
+      }
+      %{endif~}
       request.headers['x-ycgs-host'] = { value: request.headers.host.value };
       return request;
     }
@@ -81,10 +104,51 @@ resource "aws_cloudfront_cache_policy" "titiler" {
   }
 }
 
+# A public API (cors_origins = ["*"]) has no Origin in the cache key, so a
+# tile first cached for a request without Origin (curl, a script) would come
+# back to browsers without CORS headers: CloudFront adds them to every
+# response instead.
+resource "aws_cloudfront_response_headers_policy" "public_cors" {
+  count = local.cors_any ? 1 : 0
+  name  = "${var.name}-public-cors"
+
+  cors_config {
+    access_control_allow_credentials = false
+    origin_override                  = true
+    access_control_max_age_sec       = 86400
+    access_control_allow_origins {
+      items = ["*"]
+    }
+    access_control_allow_methods {
+      items = ["GET", "HEAD", "OPTIONS"]
+    }
+    access_control_allow_headers {
+      items = ["*"]
+    }
+    access_control_expose_headers {
+      items = ["x-ycgs-provider", "x-ycgs-datetime"]
+    }
+  }
+}
+
 data "aws_cloudfront_origin_request_policy" "all_viewer_except_host" {
   name = "Managed-AllViewerExceptHostHeader"
 }
 # endregion cache-policy
+
+# Every product of a dataset prefix must live in one deployment, and no noaa
+# product may share a prefix with another deployment's (the routes above).
+resource "terraform_data" "ogc_routes_check" {
+  count = var.ogc ? 1 : 0
+  lifecycle {
+    precondition {
+      condition = alltrue([for d, deps in local.ogc_datasets : length(distinct(deps)) == 1]) && alltrue([
+        for id, p in local.products : p.deployment != "noaa" || !anytrue([for d in keys(local.ogc_datasets) : startswith(id, "${d}-")])
+      ]) && alltrue([for id, p in local.products : startswith(id, "${p.dataset}-")])
+      error_message = "products.yaml: product ids must start with their dataset, and a dataset prefix must map to one deployment."
+    }
+  }
+}
 
 resource "aws_cloudfront_distribution" "this" {
   #checkov:skip=CKV_AWS_305:API, not a website; / returns the landing JSON
@@ -137,13 +201,14 @@ resource "aws_cloudfront_distribution" "this" {
 
   # region behaviors
   default_cache_behavior {
-    target_origin_id         = "noaa"
-    viewer_protocol_policy   = "redirect-to-https"
-    allowed_methods          = ["GET", "HEAD", "OPTIONS"]
-    cached_methods           = ["GET", "HEAD"]
-    compress                 = true
-    cache_policy_id          = aws_cloudfront_cache_policy.titiler.id
-    origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
+    target_origin_id           = "noaa"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = aws_cloudfront_cache_policy.titiler.id
+    origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
+    response_headers_policy_id = local.cors_any ? aws_cloudfront_response_headers_policy.public_cors[0].id : null
 
     function_association {
       event_type   = "viewer-request"
@@ -154,14 +219,15 @@ resource "aws_cloudfront_distribution" "this" {
   dynamic "ordered_cache_behavior" {
     for_each = local.routes
     content {
-      path_pattern             = ordered_cache_behavior.value.path
-      target_origin_id         = ordered_cache_behavior.value.origin
-      viewer_protocol_policy   = "redirect-to-https"
-      allowed_methods          = ["GET", "HEAD", "OPTIONS"]
-      cached_methods           = ["GET", "HEAD"]
-      compress                 = true
-      cache_policy_id          = aws_cloudfront_cache_policy.titiler.id
-      origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
+      path_pattern               = ordered_cache_behavior.value.path
+      target_origin_id           = ordered_cache_behavior.value.origin
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = aws_cloudfront_cache_policy.titiler.id
+      origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
+      response_headers_policy_id = local.cors_any ? aws_cloudfront_response_headers_policy.public_cors[0].id : null
 
       function_association {
         event_type   = "viewer-request"

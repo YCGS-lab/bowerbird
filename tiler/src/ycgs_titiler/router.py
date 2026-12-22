@@ -60,7 +60,8 @@ PASSTHROUGH = {
     "resampling", "max_size", "width", "height", "rescale", "colormap_name", "colormap",
     "color_formula", "algorithm", "algorithm_params", "f",
 }  # fmt: skip
-PASSTHROUGH_CMR = {"granule_ur", "cloud_cover", "attribute", "pixel_selection", "skipcovered", "items_limit"}
+PASSTHROUGH_CMR = {"granule_ur", "cloud_cover", "attribute", "pixel_selection", "skipcovered", "exitwhenfull",
+                   "items_limit"}
 PASSTHROUGH_RAW = {"variables", "assets"}
 # Parameters consumed here (never forwarded as is).
 TIME_KEYS = {"datetime", "datetime2"}

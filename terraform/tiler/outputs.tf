@@ -19,6 +19,7 @@ output "deployments" {
       package_type     = m.package_type
       lookup_table     = m.lookup_table
       prune_function   = m.prune_function_name
+      router_function  = m.router_function_name
     }
   }
 }
@@ -42,5 +43,19 @@ output "guard" {
     alert_topic   = aws_sns_topic.alerts[0].arn
     kill_function = aws_lambda_function.kill[0].function_name
     budget        = try(aws_budgets_budget.guard[0].name, null)
+  } : null
+}
+
+output "pmtiles" {
+  description = "Hybrid dispatcher: each deployment's PMTiles bucket and Batch queue (scripts/pmtiles/submit.py --config)"
+  value = var.pmtiles ? {
+    buckets = {
+      for k, m in { nasa = module.pmtiles_store_nasa[0], noaa = module.pmtiles_store_noaa[0], ecmwf = module.pmtiles_store_ecmwf[0] } :
+      k => { bucket = m.bucket, region = m.region }
+    }
+    batch = {
+      for k, m in { nasa = module.pmtiles_batch_nasa[0], noaa = module.pmtiles_batch_noaa[0], ecmwf = module.pmtiles_batch_ecmwf[0] } :
+      k => { region = m.region, job_queue = m.job_queue, job_definition = m.job_definition, log_group = m.log_group }
+    }
   } : null
 }

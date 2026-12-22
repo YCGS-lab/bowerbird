@@ -58,8 +58,9 @@ become 12 m-wide ribbons coded by line number.
 Zoomed out, a 12 m disc is far smaller than a screen pixel and would
 disappear. The render spec sets `dilate_px` (2 or 3): the website grows data
 pixels by that many screen pixels into transparent neighbors, so tracks stay
-visible at any zoom and keep their true size when zoomed in. See
-[COG layers](/website/cog-layers#dilate-px). The products are layered over a
+visible at any zoom and keep their true size when zoomed in
+([as of bc319a9](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/docs/website/cog-layers.md#dilate-px); the website no longer
+shows these COGs). The products are layered over a
 desaturated, lightened OpenStreetMap basemap, read live.
 :::
 
@@ -73,8 +74,9 @@ desaturated, lightened OpenStreetMap basemap, read live.
 downloaded files (no new retrievals): each sample line's ground track (a
 vertex every 10 m, with its distance along track) and its photons (distance
 and height in decimeters, ATL08 class as one digit each), plus the plot's
-height range as in the profile figures. The website's
-[ICESat-2 profiles tool](/website/time#icesat-2-profiles-a-location-tool) draws them.
+height range as in the profile figures. The website's ICESat-2 profiles
+tool drew them until it was removed
+([as of bc319a9](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/docs/website/time.md#icesat-2-profiles-a-location-tool)).
 
 ## CT impervious surface 2023
 

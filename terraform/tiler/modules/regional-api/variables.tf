@@ -118,3 +118,21 @@ variable "ephemeral_storage_mb" {
   default     = 512
 }
 # endregion packaging-variables
+
+variable "router" {
+  description = "A router Lambda in front of the tiler (needs package_type = \"Zip\"): answers metadata, outside providers and PMTiles itself, invokes the tiler for rendering"
+  type        = bool
+  default     = false
+}
+
+variable "router_memory_size" {
+  description = "Router Lambda memory (MB)"
+  type        = number
+  default     = 1024
+}
+
+variable "read_buckets" {
+  description = "S3 buckets the tiler and router may read (e.g. the region's PMTiles bucket)"
+  type        = list(string)
+  default     = []
+}

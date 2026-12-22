@@ -47,8 +47,9 @@ A standard hillshade: sun from the northwest (azimuth 315°) at 45°, with
 slope and aspect from `numpy.gradient`. The pixel spacing must be in the
 elevation's units (meters). Geographic grids (ASTER) convert degrees to
 meters first. `blend_hillshade` multiplies it into the colors, as in a
-shaded relief map. The browser has the same formula, for image services
-whose shading is computed live: see [Image-service layers](/website/image-services#cpu-coloring).
+shaded relief map. The browser had the same formula, for image services
+whose shading was computed live, until the tile API took over rendering
+([as of bc319a9](https://github.com/YCGS-lab/multi-resolution-new-haven/blob/bc319a9/docs/website/image-services.md#cpu-coloring)).
 
 ::: tip Compass vs. math angles
 The formula compares the sun's azimuth with each slope's aspect, so both

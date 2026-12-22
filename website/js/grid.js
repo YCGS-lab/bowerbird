@@ -7,7 +7,7 @@
 // transparent hole that lets pointer events through to deck.gl. This keeps a
 // single WebGL context however many slots there are.
 
-import { Deck, MapView } from "../vendor/deck-gl-raster.js";
+import { Deck, MapView } from "../vendor/deck-gl.js";
 import {
   CONTROLLER,
   REDUCED_MOTION,
@@ -387,7 +387,7 @@ export class Grid {
       layers.push(backgroundLayer(`${s.uid}-bg`, c));
       if (!status)
         layers.push(
-          ...productLayers(`${s.uid}-image`, c, p, s.loading, undefined, { time: s.ts.ctx(), view: bounds, onReady: () => this.update() }),
+          ...productLayers(`${s.uid}-image`, c, p, s.loading, undefined, { time: s.ts.ctx() }),
         );
       layers.push(...placeLayers(s.uid, this.place.current));
     }

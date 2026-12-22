@@ -1,4 +1,4 @@
-# Local web server for website/ (Range requests for the COGs, no caching):
+# Local web server for website/ (no caching):
 #   just serve            # or: caddy run --config scripts/website/Caddyfile --adapter caddyfile
 #   open http://localhost:8000/
 # Run from the repository root; PORT overrides the port.

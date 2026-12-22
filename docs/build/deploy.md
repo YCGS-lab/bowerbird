@@ -36,10 +36,8 @@ The standard private-bucket pattern:
 - CloudFront redirects HTTP to HTTPS, compresses responses, and uses AWS's
   managed "CachingOptimized" policy.
 
-Both S3 and CloudFront serve range requests, which the COG readers need.
-`http_version = "http2and3"` matters for COG tiles: over HTTP/2 or 3 the
-site allows 24 concurrent tile requests instead of 6
-([COG layers](/website/cog-layers#workers-and-request-limits)).
+`http_version = "http2and3"` lets the browser multiplex many requests over
+one connection.
 
 A custom domain is optional and takes two steps: set `domain_name` to
 request a certificate; once it is validated and issued, set
