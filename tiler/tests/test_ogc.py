@@ -201,6 +201,49 @@ def test_year_variants_pick_the_service(client):
     assert r.status_code == 404 and "1990" in r.json()["detail"]
 
 
+def _esri_maps() -> list[tuple[str, str | None]]:
+    """Every collection an ArcGIS ImageServer renders, with each year that has its own service."""
+    out = []
+    for pid, p in P.products().items():
+        if cfg := p.providers.get("esri"):
+            out += [(pid, year) for year in cfg.get("variants") or [None]]
+    return out
+
+
+# 900 x 450 m on Yale Science Hill as a square image: the shapes differ on purpose
+WIDE_BBOX = (-8118203.253, 5059353.235, -8117303.253, 5059803.235)
+
+
+def _esri_map_url(pid: str, year: str | None) -> str:
+    query = {"provider": "esri"} | ({"datetime": year} if year else {})
+    return R.resolve(pid, "map", None, None, None, query, bbox=WIDE_BBOX, width=256, height=256).url
+
+
+def test_esri_maps_cover_every_service():
+    urls = [_esri_map_url(pid, year) for pid, year in _esri_maps()]
+    assert {pid for pid, _ in _esri_maps()} == {
+        "3dep-elevation", "3dep-hillshade", "ct-ortho-truecolor", "ct-ortho-cir",
+        "ct-lidar-elevation", "ct-lidar-hillshade", "ct-lidar-surface"}
+    assert len({urlparse(u).path for u in urls}) == 12  # each year picks its own service
+
+
+@pytest.mark.parametrize("pid,year", _esri_maps())
+def test_esri_maps_keep_the_requested_bbox(pid, year):
+    """ArcGIS widens a bbox whose shape is not the image's unless told not to."""
+    q = parse_qs(urlparse(_esri_map_url(pid, year)).query)
+    assert q["adjustAspectRatio"] == ["false"]
+    assert [float(v) for v in q["bbox"][0].split(",")] == list(WIDE_BBOX) and q["size"] == ["256,256"]
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("pid,year", _esri_maps())
+def test_esri_services_return_the_requested_extent(pid, year):
+    """What each service says it rendered (f=json), for the URL a map is fetched from."""
+    url = httpx.URL(_esri_map_url(pid, year)).copy_set_param("f", "json")
+    e = httpx.get(url, timeout=60).raise_for_status().json()["extent"]
+    assert (e["xmin"], e["ymin"], e["xmax"], e["ymax"]) == pytest.approx(WIDE_BBOX, abs=0.01)
+
+
 def test_window_options(client, monkeypatch):
     bodies = []
     monkeypatch.setattr(R, "pc_search", lambda body: bodies.append(body) or "search123")

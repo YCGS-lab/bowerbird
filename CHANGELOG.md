@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.2 (2026-12-23)
+
+- **Maps of the ArcGIS collections** (`ct-ortho-*`, `ct-lidar-*`, `3dep-*`) cover exactly the
+  `bbox` asked for. When its shape (in EPSG:3857) was not that of `width` x `height`, ArcGIS
+  widened it without saying so, and the image was misplaced once georeferenced with the
+  requested `bbox`; it is now stretched to the size asked for, as in the other collections.
+  Tiles were not affected. Upgrading: purge these collections' cached maps in CloudFront
+  (`/collections/<id>/*`), kept for a year.
+
 ## 0.9.1 (2026-12-23)
 
 - **ERA5-Land dates** no longer fail while ECMWF appends to its store. Its time
