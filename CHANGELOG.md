@@ -10,6 +10,17 @@
   still crossing themselves, never count as covering a tile. Upgrading: granule lists already
   in the lookup cache are corrected by the weekly prune job; tiles with holes already in
   CloudFront need a purge (`/xyz/viirs-lst/*`, `/collections/viirs-lst/*`).
+- **CMR searches of tiles whose bounds round outwards** (about 40% of the world's tiles at
+  zooms 5 to 8, fewer above) use the tile's own parent tile. Two of the four edges had no
+  allowance for rounding, so such a tile seemed to cross into its neighbour and shared the
+  search of a much larger tile (6/4/28 that of 3/0/3): more granules to read and filter, and
+  lists cut off at 200 that cost a second search. No wrong images were seen. Upgrading: nothing
+  to do. These tiles look up new keys in the lookup cache, so the first request for each
+  parent tile and search asks CMR once more. Entries of the larger tiles that nothing asks
+  for any longer are never read wrongly; they expire on their own (90 days at most) and the
+  weekly prune job rechecks them until then. Greater New Haven keeps its entries from zoom 4
+  up, including pre-filled ones; only its zoom 2 and 3 tiles move (pre-fill them again if you
+  use `--zooms` that low).
 
 ## 0.9.2 (2026-12-23)
 

@@ -36,6 +36,8 @@ def test_parent_tiles_below_cache_zoom_are_their_own_parents():
     aoi = presets.catalog().aoi
     assert prefill.parent_tiles(ds, aoi, [8]) == [[76, 95, 8]]
     assert prefill.parent_tiles(ds, aoi, [0, 1]) == [[0, 0, 0], [0, 0, 1]]
+    # 2/1/1 and 3/2/2: bounds a rounding error outside the tile
+    assert prefill.parent_tiles(ds, aoi, [2, 3]) == [[1, 1, 2], [2, 2, 3]]
 
 
 @pytest.fixture
