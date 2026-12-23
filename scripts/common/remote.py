@@ -211,6 +211,7 @@ def arcgis_export_image(
             "bboxSR": 3857,
             "imageSR": 3857,
             "size": f"{w},{h}",
+            "adjustAspectRatio": "false",  # exactly this bbox: never widened to the image's shape
             "format": fmt,
             "interpolation": interpolation,
             "f": "image",

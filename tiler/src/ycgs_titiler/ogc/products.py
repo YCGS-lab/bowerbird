@@ -302,6 +302,9 @@ def esri_target(cfg: dict, bbox, width: int, height: int, fmt: str) -> Target:
         "bboxSR": "3857",
         "imageSR": "3857",
         "size": f"{width},{height}",
+        # Without this, ArcGIS widens a bbox whose shape is not the image's, without saying so:
+        # the image then covers another area than the one asked for. (WMS and the tiler stretch.)
+        "adjustAspectRatio": "false",
         "format": cfg.get("format", fmt),
         "f": "image",
     }
