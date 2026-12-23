@@ -14,6 +14,8 @@
 - Upgrading: nothing to purge or rebuild. Default maps and tiles are the same images as before.
 
 ## 0.10.2 (unreleased)
+||||||| 335177a
+## 0.10.2 (2026-12-23)
 
 - **CMR searches of tiles whose bounds round outwards** (about 40% of the world's tiles at
   zooms 5 to 8, fewer above) use the tile's own parent tile. Two of the four edges had no
@@ -27,7 +29,7 @@
   up, including pre-filled ones; only its zoom 2 and 3 tiles move (pre-fill them again if you
   use `--zooms` that low).
 
-## 0.10.1 (unreleased)
+## 0.10.1 (2026-12-23)
 
 - **Tiles near the antimeridian** (`viirs-lst` and the other collections found through CMR) no
   longer fail with a 500 (`TopologyException: side location conflict`). A granule's footprint
