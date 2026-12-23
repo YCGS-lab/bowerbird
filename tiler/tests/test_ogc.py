@@ -1,5 +1,6 @@
 """OGC API dispatcher (ycgs_titiler.ogc): routing to providers, redirect vs proxy, regions."""
 
+import json
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -203,6 +204,25 @@ def test_year_variants_pick_the_service(client):
     assert "/Statewide2016/ImageServer" in loc
     r = client.get("/xyz/ct-ortho-cir/14/4867/6127.png?datetime=1990")
     assert r.status_code == 404 and "1990" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("pid,year,service,z_factor", [
+    ("ct-lidar-elevation", None, "Statewide2023", 1), ("ct-lidar-elevation", "2023", "Statewide2023", 1),
+    ("ct-lidar-elevation", "2016", "Statewide2016", 0.3048006096),
+    ("ct-lidar-hillshade", None, "Statewide2023", 1), ("ct-lidar-hillshade", "2023", "Statewide2023", 1),
+    ("ct-lidar-hillshade", "2016", "Statewide2016", 0.3048006096),
+    ("ct-lidar-surface", None, "MaxSurfaceHeight_2023", 0.3048006096)])
+@pytest.mark.parametrize("epsg", [3857, 6434])
+def test_lidar_relief_uses_each_services_units(pid, year, service, z_factor, epsg):
+    """Heights are in feet everywhere; ZFactor converts them to the units of the service's own grid (feet in
+    2023, meters in the others), whatever CRS is asked for."""
+    p = P.products()[pid]
+    url = P.esri_target(P.variant(p, p.providers["esri"], P.period(p, year)), WIDE_BBOX, 256, 256, "png", epsg).url
+    rule = json.loads(parse_qs(urlparse(url).query)["renderingRule"][0])
+    assert f"/{service}/ImageServer/" in url
+    assert rule["rasterFunction"] == ("Hillshade" if pid.endswith("hillshade") else "ShadedRelief")
+    assert rule["rasterFunctionArguments"]["ZFactor"] == z_factor
+    assert ("ColorRamp" in rule["rasterFunctionArguments"]) == (not pid.endswith("hillshade"))
 
 
 def _esri_maps() -> list[tuple[str, str | None]]:

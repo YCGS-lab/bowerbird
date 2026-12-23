@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.11.1 (unreleased)
+
+- **Connecticut's 2023 lidar relief** (`ct-lidar-elevation` and `ct-lidar-hillshade`, the default
+  year) is no longer about 3 times too flat. Its heights were converted from feet to meters, but
+  the 2023 service's pixels are in feet too. The hillshade's contrast (standard deviation, of 255)
+  near New Haven at 1 m per pixel, in EPSG:6434: 18.6, before 6.3; from Connecticut's original DEM,
+  18.8. In EPSG:3857: 14.2, before 4.5; the 2016 layer, 14.4. The 2016 layers (a service in meters)
+  and `ct-lidar-surface` were right and are the same images as before.
+- Upgrading, in this order:
+  1. Apply the API.
+  2. With `tiler_pmtiles`, rebuild the New Haven 2023 archives of `ct-lidar-elevation` and
+     `ct-lidar-hillshade`, which hold the flat relief and are served before anything else
+     (`submit.py sites --products ct-lidar-elevation,ct-lidar-hillshade`; it also rebuilds 2016,
+     unchanged). `index` lists only the new build, so first copy every other product's archives
+     into its prefix, in each region's bucket; then `index`, and `prune` last.
+  3. A minute later, purge in CloudFront `/xyz/ct-lidar-elevation/*`,
+     `/collections/ct-lidar-elevation/*`, `/xyz/ct-lidar-hillshade/*` and
+     `/collections/ct-lidar-hillshade/*`, which keeps images for a year
+     (`just purge ct-lidar-elevation`, `just purge ct-lidar-hillshade`).
+
 ## 0.11.0 (unreleased)
 
 - **Maps in NAD83** (`/collections/{id}/map`), to overlay the original files of the US imagery

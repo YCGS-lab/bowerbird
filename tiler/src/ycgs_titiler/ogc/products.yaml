@@ -340,10 +340,12 @@ products:
     providers:
       esri:
         url: https://cteco.uconn.edu/ctraster/rest/services/elevation/Statewide2023/ImageServer
-        # values in US survey feet over metre pixels
-        rendering_rule: {rasterFunction: ShadedRelief, rasterFunctionArguments: {Azimuth: 315, Altitude: 45, ZFactor: 0.3048006096, ColorRamp: "Elevation #1"}}
+        # ZFactor: heights are in US survey feet; so are 2023's pixels, but 2016's are in meters
+        rendering_rule: {rasterFunction: ShadedRelief, rasterFunctionArguments: {Azimuth: 315, Altitude: 45, ZFactor: 1, ColorRamp: "Elevation #1"}}
         variants:  # one service per flight
-          "2016": {url: https://cteco.uconn.edu/ctraster/rest/services/elevation/Statewide2016/ImageServer}
+          "2016":
+            url: https://cteco.uconn.edu/ctraster/rest/services/elevation/Statewide2016/ImageServer
+            rendering_rule: {rasterFunction: ShadedRelief, rasterFunctionArguments: {Azimuth: 315, Altitude: 45, ZFactor: 0.3048006096, ColorRamp: "Elevation #1"}}
           "2023": {url: https://cteco.uconn.edu/ctraster/rest/services/elevation/Statewide2023/ImageServer}
 
   ct-lidar-hillshade:
@@ -358,9 +360,12 @@ products:
     providers:
       esri:
         url: https://cteco.uconn.edu/ctraster/rest/services/elevation/Statewide2023/ImageServer
-        rendering_rule: {rasterFunction: Hillshade, rasterFunctionArguments: {Azimuth: 315, Altitude: 45, ZFactor: 0.3048006096}}
+        # ZFactor: heights are in US survey feet; so are 2023's pixels, but 2016's are in meters
+        rendering_rule: {rasterFunction: Hillshade, rasterFunctionArguments: {Azimuth: 315, Altitude: 45, ZFactor: 1}}
         variants:  # one service per flight
-          "2016": {url: https://cteco.uconn.edu/ctraster/rest/services/elevation/Statewide2016/ImageServer}
+          "2016":
+            url: https://cteco.uconn.edu/ctraster/rest/services/elevation/Statewide2016/ImageServer
+            rendering_rule: {rasterFunction: Hillshade, rasterFunctionArguments: {Azimuth: 315, Altitude: 45, ZFactor: 0.3048006096}}
           "2023": {url: https://cteco.uconn.edu/ctraster/rest/services/elevation/Statewide2023/ImageServer}
 
   ct-lidar-surface:
@@ -377,6 +382,7 @@ products:
     providers:
       esri:
         url: https://cteco.uconn.edu/ctraster/rest/services/elevation/MaxSurfaceHeight_2023/ImageServer
+        # heights in US survey feet over Web Mercator pixels in meters
         rendering_rule: {rasterFunction: ShadedRelief, rasterFunctionArguments: {Azimuth: 315, Altitude: 45, ZFactor: 0.3048006096, ColorRamp: "Elevation #1"}}
 
   # ---------------------------------------------------------------- NISAR
