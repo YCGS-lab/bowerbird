@@ -1,15 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.10.2 (unreleased)
 
-- **Tiles near the antimeridian** (`viirs-lst` and the other collections found through CMR) no
-  longer fail with a 500 (`TopologyException: side location conflict`). A granule's footprint
-  crossing longitude 180 was read as a plain lon/lat polygon: often self-intersecting, and
-  spanning the rest of the world, so that other tiles could also stop looking for granules too
-  early and have holes. Footprints are now cut at the antimeridian; those around a pole, or
-  still crossing themselves, never count as covering a tile. Upgrading: granule lists already
-  in the lookup cache are corrected by the weekly prune job; tiles with holes already in
-  CloudFront need a purge (`/xyz/viirs-lst/*`, `/collections/viirs-lst/*`).
 - **CMR searches of tiles whose bounds round outwards** (about 40% of the world's tiles at
   zooms 5 to 8, fewer above) use the tile's own parent tile. Two of the four edges had no
   allowance for rounding, so such a tile seemed to cross into its neighbour and shared the
@@ -21,6 +13,17 @@
   weekly prune job rechecks them until then. Greater New Haven keeps its entries from zoom 4
   up, including pre-filled ones; only its zoom 2 and 3 tiles move (pre-fill them again if you
   use `--zooms` that low).
+
+## 0.10.1 (unreleased)
+
+- **Tiles near the antimeridian** (`viirs-lst` and the other collections found through CMR) no
+  longer fail with a 500 (`TopologyException: side location conflict`). A granule's footprint
+  crossing longitude 180 was read as a plain lon/lat polygon: often self-intersecting, and
+  spanning the rest of the world, so that other tiles could also stop looking for granules too
+  early and have holes. Footprints are now cut at the antimeridian; those around a pole, or
+  still crossing themselves, never count as covering a tile. Upgrading: granule lists already
+  in the lookup cache are corrected by the weekly prune job; tiles with holes already in
+  CloudFront need a purge (`/xyz/viirs-lst/*`, `/collections/viirs-lst/*`).
 
 ## 0.10.0 (2026-12-23)
 
