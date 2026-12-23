@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.1 (2026-12-22)
+## 0.9.1 (2026-12-23)
 
 - **ERA5-Land dates** no longer fail while ECMWF appends to its store. Its time
   coordinate can briefly be out of order, and pandas refuses to slice such an index by
