@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.1 (unreleased)
+## 0.11.1 (2026-12-23)
 
 - **Connecticut's 2023 lidar relief** (`ct-lidar-elevation` and `ct-lidar-hillshade`, the default
   year) is no longer about 3 times too flat. Its heights were converted from feet to meters, but
@@ -20,7 +20,7 @@
      `/collections/ct-lidar-hillshade/*`, which keeps images for a year
      (`just purge ct-lidar-elevation`, `just purge ct-lidar-hillshade`).
 
-## 0.11.0 (unreleased)
+## 0.11.0 (2026-12-23)
 
 - **Maps in NAD83** (`/collections/{id}/map`), to overlay the original files of the US imagery
   and elevation exactly. `crs=EPSG:6434` (Connecticut state plane, US survey feet) for the
