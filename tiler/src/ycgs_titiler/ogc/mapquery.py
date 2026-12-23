@@ -1,9 +1,12 @@
 """Parameters of OGC API - Maps requests (/collections/{id}/map), and of map tiles: parsed, checked, and
 turned into an area, a size, a background and a format.
 
-Inside the dispatcher every area is x first (west, south, east, north), in degrees (EPSG:4326 numbers) or
-in Web Mercator meters. An area across the antimeridian has an east beyond 180. Only the request's and the
-response's own coordinates follow their CRS's axis order (`Crs.lat_first`: EPSG:4326).
+Inside the dispatcher every area is x first (west, south, east, north), in the units of its CRS. An area
+across the antimeridian has an east beyond 180. Only the request's and the response's own coordinates follow
+their CRS's axis order (`Crs.lat_first`: EPSG:4326 and 6318).
+
+Areas change CRS without a datum shift (`convert`): an area given in WGS 84 for a NAD83 map, or the other way
+around, is up to 2 m off. That only moves the image's edges; what it shows is where `Content-Bbox` says.
 
 Sizes keep the ground's proportions, as the standard's "Scale and aspect ratio considerations" say: a
 degree of longitude is shorter than one of latitude, by the cosine of the area's latitude nearest the
@@ -20,6 +23,7 @@ from PIL import ImageColor
 
 from .. import limits as L
 from . import products as P
+from . import projections as J
 from .imaging import TiffOptions, mercator_y
 
 Box = tuple[float, float, float, float]
@@ -40,32 +44,64 @@ class Crs:
     axes: tuple[str, str] = ("Lon", "Lat")  # x, y
 
     @property
+    def geographic(self) -> bool:
+        return self.epsg in P.GEOGRAPHIC
+
+    @property
+    def projection(self) -> J.Projection | None:
+        """Of the regional CRSs; None for longitude / latitude and Web Mercator, which go around the globe."""
+        return J.PROJECTIONS.get(self.epsg)
+
+    @property
     def valid(self) -> Box:
-        return (-180.0, -90.0, 180.0, 90.0) if self.epsg == 4326 else (-P.R, -P.R, P.R, P.R)
+        if self.projection:
+            return J.from_lonlat(self.epsg, self.projection.area)
+        return (-180.0, -90.0, 180.0, 90.0) if self.geographic else (-P.R, -P.R, P.R, P.R)
 
 
 CRS84 = Crs("http://www.opengis.net/def/crs/OGC/1.3/CRS84", "[OGC:CRS84]", 4326)
 EPSG4326 = Crs("http://www.opengis.net/def/crs/EPSG/0/4326", "[EPSG:4326]", 4326, lat_first=True)
 EPSG3857 = Crs("http://www.opengis.net/def/crs/EPSG/0/3857", "[EPSG:3857]", 3857, axes=("E", "N"))
-CRSS = (CRS84, EPSG4326, EPSG3857)
+WORLD_CRSS = (CRS84, EPSG4326, EPSG3857)  # of every collection with maps
+
+
+def _epsg(code: int, **kw) -> Crs:
+    return Crs(f"http://www.opengis.net/def/crs/EPSG/0/{code}", f"[EPSG:{code}]", code, **kw)
+
+
+# NAD83, for the collections that list them (`crs` in products.yaml)
+NAD83_CRSS = {6318: _epsg(6318, lat_first=True), **{c: _epsg(c, axes=("E", "N")) for c in J.PROJECTIONS}}
+CRSS = (*WORLD_CRSS, *NAD83_CRSS.values())
 CRS_RE = re.compile(
     r"^(?:https?://www\.opengis\.net/def/crs/(?P<a1>OGC|EPSG)/(?P<v>[\w.]+)/(?P<c1>\w+)"
     r"|\[(?P<a2>\w+):(?P<c2>\w+)\]|(?P<a3>\w+):(?P<c3>\w+))$", re.IGNORECASE)
 
 
-def parse_crs(value: str, name: str) -> Crs:
+def crss(p: P.Product) -> tuple[Crs, ...]:
+    """The CRSs of a collection's maps, and of areas in its requests."""
+    return (*WORLD_CRSS, *(NAD83_CRSS[c] for c in p.nad83))
+
+
+def parse_crs(value: str, name: str, allowed: tuple[Crs, ...] = CRSS) -> Crs:
     """A CRS given as a URI, a safe CURIE ([EPSG:3857]) or a CURIE (EPSG:3857)."""
     if m := CRS_RE.match(value.strip()):
         key = f"[{(m['a1'] or m['a2'] or m['a3']).upper()}:{(m['c1'] or m['c2'] or m['c3']).upper()}]"
-        for crs in CRSS:
+        for crs in allowed:
             if crs.curie == key:
                 return crs
-    raise P.ProductError(400, f"{name} must be one of {', '.join(c.curie for c in CRSS)} (or its URI)")
+    raise P.ProductError(400, f"{name} must be one of {', '.join(c.curie for c in allowed)} (or its URI)")
 
 
 def convert(box: Box, src: Crs, dst: Crs) -> Box:
-    if src.epsg == dst.epsg:
+    """The area in another CRS: for a regional one, the box around it (its part where the CRS is used)."""
+    if src.epsg == dst.epsg or src.geographic and dst.geographic:
         return box
+    if src.projection:
+        return convert(J.to_lonlat(src.epsg, box), CRS84, dst)
+    if dst.projection:
+        if out := J.from_lonlat(dst.epsg, convert(box, src, CRS84)):
+            return out
+        raise P.ProductError(404, f"the area is outside the valid area of {dst.curie}")
     if dst.epsg == 3857:
         return (box[0] * METERS_PER_DEGREE, mercator_y(box[1]), box[2] * METERS_PER_DEGREE, mercator_y(box[3]))
     return (box[0] / METERS_PER_DEGREE, latitude(box[1]), box[2] / METERS_PER_DEGREE, latitude(box[3]))
@@ -85,7 +121,9 @@ def _cos(lat: float) -> float:
 
 def ground(box: Box, crs: Crs) -> tuple[float, float]:
     """Meters on the ground per unit of x and of y, for this area."""
-    if crs.epsg == 4326:
+    if crs.projection:  # to 1 part in 1000
+        return crs.projection.unit, crs.projection.unit
+    if crs.geographic:
         nearest = 0.0 if box[1] <= 0 <= box[3] else min(abs(box[1]), abs(box[3]))
         return METERS_PER_DEGREE * _cos(nearest), METERS_PER_DEGREE
     k = _cos(latitude((box[1] + box[3]) / 2))
@@ -95,7 +133,9 @@ def ground(box: Box, crs: Crs) -> tuple[float, float]:
 def around(center: tuple[float, float], crs: Crs, width_m: float, height_m: float) -> Box:
     """The area this many meters wide and high around a point."""
     x, y = center
-    if crs.epsg == 4326:
+    if crs.projection:
+        dx, dy = width_m / crs.projection.unit / 2, height_m / crs.projection.unit / 2
+    elif crs.geographic:
         dy = height_m / METERS_PER_DEGREE / 2
         dx = width_m / ground((x, y - dy, x, y + dy), crs)[0] / 2
     else:
@@ -320,7 +360,7 @@ class MapRequest:
     def content_bbox(self) -> str:
         """The area in the CRS's own axis order, for `Content-Bbox`."""
         w, s, e, n = self.bbox
-        if self.crs.epsg == 4326 and e > 180 and w >= -180:
+        if self.crs.geographic and e > 180 and w >= -180:
             e -= 360
         v = (s, w, n, e) if self.crs.lat_first else (w, s, e, n)
         return ",".join(f"{x:.12g}" for x in v)
@@ -329,7 +369,9 @@ class MapRequest:
     def resolution(self) -> tuple[float, float]:
         """Web Mercator meters per pixel across, and down at the coarsest row: what limits a render's cost."""
         w, s, e, n = self.bbox
-        if self.crs.epsg == 3857:
+        if self.crs.projection:
+            w, s, e, n = convert(self.bbox, self.crs, EPSG3857)
+        if not self.crs.geographic:
             return (e - w) / self.width, (n - s) / self.height
         return (e - w) * METERS_PER_DEGREE / self.width, (n - s) * METERS_PER_DEGREE / self.height
 
@@ -339,7 +381,7 @@ def _wrap(box: Box, crs: Crs) -> Box:
     the globe or wider stay."""
     w, s, e, n = box
     x0, _, x1, _ = crs.valid
-    if (w >= x0 and e <= x1) or e - w >= x1 - x0:
+    if crs.projection or (w >= x0 and e <= x1) or e - w >= x1 - x0:
         return box
     turn = math.floor((w - x0) / (x1 - x0)) * (x1 - x0)
     return (w - turn, s, e - turn, n)
@@ -347,11 +389,11 @@ def _wrap(box: Box, crs: Crs) -> Box:
 
 def _check_box(box: Box, crs: Crs, wraps: bool, what: str) -> Box:
     w, s, e, n = box
-    if w > e and wraps and crs.valid[0] <= e and w <= crs.valid[2]:
+    if w > e and wraps and not crs.projection and crs.valid[0] <= e and w <= crs.valid[2]:
         e += crs.valid[2] - crs.valid[0]  # across the antimeridian
     if w >= e or s >= n:
         raise P.ProductError(400, f"{what}: the area is empty; give the lower left corner, then the upper right"
-                             + (" (EPSG:4326: latitude first)" if crs.lat_first else ""))
+                             + (f" ({crs.curie[1:-1]}: latitude first)" if crs.lat_first else ""))
     box = _wrap((w, s, e, n), crs)
     v = crs.valid
     if box[0] >= v[2] or box[2] <= v[0] or box[1] >= v[3] or box[3] <= v[1]:
@@ -385,7 +427,8 @@ def default_view(p: P.Product) -> tuple[Box, bool]:
 
 def parse_map(p: P.Product, q: dict[str, str], subset: dict) -> MapRequest:
     """The area, CRS and size of a map request (`subset`: see parse_subset)."""
-    crs = parse_crs(q["crs"], "crs") if q.get("crs") else CRS84
+    allowed = crss(p)
+    crs = parse_crs(q["crs"], "crs", allowed) if q.get("crs") else CRS84
     spatial = any(k != "time" for k in subset)
     if sum((bool(q.get("bbox")), bool(q.get("center")), spatial)) > 1:
         raise P.ProductError(400, "give the area once: bbox, center, or subset")
@@ -393,12 +436,12 @@ def parse_map(p: P.Product, q: dict[str, str], subset: dict) -> MapRequest:
 
     box: Box | None = None
     if q.get("bbox"):
-        src = parse_crs(q["bbox-crs"], "bbox-crs") if q.get("bbox-crs") else CRS84
+        src = parse_crs(q["bbox-crs"], "bbox-crs", allowed) if q.get("bbox-crs") else CRS84
         v = _numbers(q["bbox"], "bbox", (4, 6))
         v = [v[0], v[1], v[3], v[4]] if len(v) == 6 else v  # heights: the maps are flat
         box = convert(_check_box(tuple(_flip(v, src)), src, True, "bbox"), src, crs)
     elif spatial:
-        src = parse_crs(q["subset-crs"], "subset-crs") if q.get("subset-crs") else CRS84
+        src = parse_crs(q["subset-crs"], "subset-crs", allowed) if q.get("subset-crs") else CRS84
         v = _subset_box(subset, src, convert(whole_area(p), CRS84, src))
         box = convert(_check_box(v, src, True, "subset"), src, crs)
 
@@ -409,7 +452,7 @@ def parse_map(p: P.Product, q: dict[str, str], subset: dict) -> MapRequest:
 
     view, whole = default_view(p)
     if q.get("center"):
-        src = parse_crs(q["center-crs"], "center-crs") if q.get("center-crs") else CRS84
+        src = parse_crs(q["center-crs"], "center-crs", allowed) if q.get("center-crs") else CRS84
         x, y = _flip(_numbers(q["center"], "center", (2,)), src)
         v = src.valid
         if not (v[0] <= x <= v[2] and v[1] <= y <= v[3]):
@@ -428,7 +471,7 @@ def parse_map(p: P.Product, q: dict[str, str], subset: dict) -> MapRequest:
         b = convert(view, CRS84, crs)
         gx, gy = ground(b, crs)
         mpp = min((b[2] - b[0]) * gx / w, (b[3] - b[1]) * gy / h) if whole and not q.get("center") else (
-            2 * P.R / P.TILE / 2**p.min_zoom * _cos(y if crs.epsg == 4326 else latitude(y)))
+            2 * P.R / P.TILE / 2**p.min_zoom * _cos(convert((x, y, x, y), crs, CRS84)[1]))
     box = around((x, y), crs, w * mpp, h * mpp)
     return MapRequest(crs, _check_box(box, crs, False, "center"), w, h)
 

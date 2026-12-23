@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.0 (unreleased)
+
+- **Maps in NAD83** (`/collections/{id}/map`), to overlay the original files of the US imagery
+  and elevation exactly. `crs=EPSG:6434` (Connecticut state plane, US survey feet) for the
+  Connecticut orthoimagery and lidar, `EPSG:6318` (NAD83 latitude / longitude) for those, 3DEP
+  and NAIP, and `EPSG:26910` to `26919` (NAD83 / UTM) for NAIP's original pixels. Each
+  collection lists its own in `crs`; others are a 400.
+- **Datums documented** (`docs/tiler/single-api.md`, "Datums", and each collection's
+  description): the Connecticut and 3DEP servers convert NAD83 to WGS 84, which moves the images
+  about 1 m from the original files as GDAL and QGIS place them; NAIP isn't converted. The
+  website says so under NAIP.
+- Upgrading: nothing to purge or rebuild. Default maps and tiles are the same images as before.
+
 ## 0.10.2 (unreleased)
 
 - **CMR searches of tiles whose bounds round outwards** (about 40% of the world's tiles at

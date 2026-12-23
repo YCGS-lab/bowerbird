@@ -82,7 +82,7 @@ FORMATS = {"type": "string", "enum": list(I.MEDIA_TYPES)}
 CRS = {"type": "string", "enum": [c.uri for c in Q.CRSS]}
 MAP_HEADERS = {
     "Content-Crs": "The image's CRS, `<URI>`.",
-    "Content-Bbox": "The area it covers, in that CRS and its axis order (EPSG:4326: latitude first).",
+    "Content-Bbox": "The area it covers, in that CRS and its axis order (EPSG:4326 and 6318: latitude first).",
     "Content-Datetime": "The time step or window it shows (collections with a time).",
     "Content-Profile": "`f=cog`: the profile's URI.",
     "x-ycgs-provider": "Who rendered it: tiler, pc, esri, gibs, pmtiles, or none (blank).",
@@ -157,7 +157,7 @@ def spec() -> dict[str, Any]:
     ]
     style_params = _style_params()
     subset = _param("subset", "query", {"type": "string"},
-                    "Maps: the area by axis, `Lat(41.2:41.4),Lon(-73.05:-72.8)` (`E`, `N` with an EPSG:3857 "
+                    "Maps: the area by axis, `Lat(41.2:41.4),Lon(-73.05:-72.8)` (`E`, `N` with a projected "
                     "`subset-crs`). Maps and tiles: the time, `time(\"2024-08-27\")` or `time(\"2024-06-01\":*)`, "
                     "instead of `datetime`.")
     subset_crs = _param("subset-crs", "query", {**CRS, "default": Q.CRS84.uri}, "CRS of `subset`.")
@@ -292,15 +292,17 @@ def spec() -> dict[str, Any]:
                                "`Content-Bbox` always says what the image covers.",
                 "parameters": [cid,
                                _param("bbox", "query", {"type": "string"},
-                                      "minx,miny,maxx,maxy in `bbox-crs`, in its axis order (EPSG:4326: latitude "
-                                      "first). West greater than east: across the antimeridian.",
+                                      "minx,miny,maxx,maxy in `bbox-crs`, in its axis order (EPSG:4326 and 6318: "
+                                      "latitude first). West greater than east: across the antimeridian.",
                                       example="-73.05,41.25,-72.79,41.36"),
                                _param("bbox-crs", "query", {**CRS, "default": Q.CRS84.uri},
                                       "CRS of `bbox`: a URI, or a CURIE such as `[EPSG:3857]`."),
                                _param("center", "query", {"type": "string"}, "x,y in `center-crs`.", example="-72.92,41.31"),
                                _param("center-crs", "query", {**CRS, "default": Q.CRS84.uri}, "CRS of `center`."),
                                subset, subset_crs,
-                               _param("crs", "query", {**CRS, "default": Q.CRS84.uri}, "CRS of the image."),
+                               _param("crs", "query", {**CRS, "default": Q.CRS84.uri},
+                                      "CRS of the image: one of the collection's `crs`. For data published in NAD83, "
+                                      "a NAD83 CRS (EPSG:6318, 6434, 269xx) gives the original positions."),
                                _param("f", "query", {**FORMATS, "default": "png"},
                                       "Format: `tif` a GeoTIFF, `cog` a cloud-optimized one."),
                                *time_params, *style_params],

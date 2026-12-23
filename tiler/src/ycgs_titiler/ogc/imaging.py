@@ -124,7 +124,7 @@ def flatten(im: Image.Image, color: tuple[int, int, int]) -> Image.Image:
 # region encode
 @dataclass(frozen=True)
 class Geo:
-    """Where an image is: its corners as x, y (longitude first for EPSG:4326)."""
+    """Where an image is: its corners as x, y (longitude first for EPSG:4326 and 6318)."""
 
     epsg: int
     bbox: tuple[float, float, float, float]
@@ -170,12 +170,14 @@ _PACK = {SHORT: "H", LONG: "I", RATIONAL: "I", DOUBLE: "d"}
 
 def _geo_tags(geo: Geo, width: int, height: int) -> list[tuple[int, int, tuple]]:
     w, s, e, n = geo.bbox
-    geographic = geo.epsg == 4326
+    geographic = geo.epsg in (4326, 6318)
     keys = [
         (1024, 0, 1, 2 if geographic else 1),  # GTModelType: geographic | projected
         (1025, 0, 1, 1),  # GTRasterType: pixel is area
         (2048 if geographic else 3072, 0, 1, geo.epsg),
     ]
+    if geo.epsg == 6434:
+        keys.append((3076, 0, 1, 9003))  # ProjLinearUnits: US survey foot
     return [
         (33550, DOUBLE, ((e - w) / width, (n - s) / height, 0.0)),  # ModelPixelScale
         (33922, DOUBLE, (0.0, 0.0, 0.0, w, n, 0.0)),  # ModelTiepoint: upper left corner

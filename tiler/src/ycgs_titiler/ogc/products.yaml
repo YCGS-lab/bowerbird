@@ -15,6 +15,10 @@
 #   window      {max_days}: a start/end `datetime` interval may be asked for
 #               (window medians and means), up to max_days (limits.py);
 #               without it, only single time steps
+#   nad83       EPSG codes of the NAD83 CRSs its maps also come in, for data
+#               published in NAD83 (docs/tiler/single-api.md, "Datums"):
+#               ArcGIS and Planetary Computer then leave the datum alone
+#   position    how its positions relate to WGS 84, for its description
 #   render      how Bowerbird colored raw values in the browser before the
 #               single API (reference; server-side styles follow it where the
 #               provider allows, differences in docs/tiler/single-api.md)
@@ -29,6 +33,7 @@
 #               (?api_key=) goes in.
 
 pc_api: https://planetarycomputer.microsoft.com/api/data/v1
+pc_stac: https://planetarycomputer.microsoft.com/api/stac/v1
 gibs_wms: https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi
 
 x-landsat: &landsat
@@ -51,6 +56,11 @@ x-naip: &naip
   min_zoom: 11
   max_zoom: 18
   bounds: [-125.0, 24.4, -66.9, 49.5]
+  nad83: [6318, 26910, 26911, 26912, 26913, 26914, 26915, 26916, 26917, 26918, 26919]  # UTM: the original pixels
+  position: >-
+    Positions are NAD83, shown as if they were WGS 84: 1 to 2 m off (in Connecticut, about 1 m south of the
+    ct-ortho, ct-lidar and 3dep collections). For the original pixels, ask for a map in the images' own UTM zone,
+    such as crs=EPSG:26918.
   time: {step: year, default: "2023"}
 
 x-3dep: &dep
@@ -59,6 +69,10 @@ x-3dep: &dep
   min_zoom: 10
   max_zoom: 16
   bounds: [-125.0, 24.4, -66.9, 49.5]
+  nad83: [6318]
+  position: >-
+    Converted from NAD83 to WGS 84 by the source's server, which moves it by about 1 m. To overlay USGS's own
+    files, ask for a map in NAD83, crs=EPSG:6318.
   time: {step: null, default: null}
 
 x-aster: &aster
@@ -73,6 +87,10 @@ x-aster: &aster
 x-ct: &ct
   deployment: noaa
   bounds: [-73.73, 40.95, -71.78, 42.06]
+  nad83: [6318, 6434]
+  position: >-
+    Converted from NAD83 to WGS 84 by the source's server, which moves it by about 1 m (north). To overlay
+    Connecticut's own files, ask for a map in NAD83: crs=EPSG:6434 (state plane, their own grid) or EPSG:6318.
 
 x-nisar: &nisar
   dataset: nisar

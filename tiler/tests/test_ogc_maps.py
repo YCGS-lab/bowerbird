@@ -9,9 +9,11 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import numpy as np
+import pyproj
 import pytest
 import rasterio
 from fastapi.testclient import TestClient
@@ -292,6 +294,190 @@ def test_crs_of_the_request(api):
 
 
 # endregion crs
+
+
+# region nad83
+NAIP, DEP = "naip-truecolor", "3dep-elevation"
+URI = "http://www.opengis.net/def/crs/EPSG/0/{}"
+FT = 1200 / 3937
+
+
+def box_in(epsg, lon=-72.92, lat=41.31, side=1000.0):
+    """A box of `side` meters around a place, on whole units of the CRS."""
+    x, y = pyproj.Transformer.from_crs(6318, epsg, always_xy=True).transform(lon, lat)
+    half = round(side / 2 / (FT if epsg == 6434 else 1))
+    return (round(x) - half, round(y) - half, round(x) + half, round(y) + half)
+
+
+def ask(epsg, box, **kw):
+    return "&".join([f"crs=EPSG:{epsg}", f"bbox-crs=EPSG:{epsg}", "bbox=" + ",".join(map(str, box)),
+                     *(f"{k}={v}" for k, v in kw.items())])
+
+
+@pytest.mark.parametrize("pid", [ESRI, "ct-ortho-cir", "ct-lidar-hillshade"])
+def test_state_plane_goes_to_arcgis_as_asked(api, pid):
+    """The area and size reach the server untouched: on a tile's own grid, ArcGIS sends its own pixels."""
+    box = box_in(6434)
+    r = api.map(pid, ask(6434, box, width=500, height=500))
+    q = parse_qs(urlparse(api.outside.log[-1]).query)
+    assert q["bboxSR"] == q["imageSR"] == ["6434"] and q["size"] == ["500,500"]
+    assert [float(v) for v in q["bbox"][0].split(",")] == list(box)
+    assert r.headers["content-crs"] == f"<{URI.format(6434)}>" and numbers(r.headers["content-bbox"]) == list(box)
+    assert misplaced(image(r), box, 6434) <= 0.0005
+
+
+@pytest.mark.parametrize("pid", [ESRI, DEP, NAIP])
+def test_nad83_longitude_latitude(api, pid):
+    """As EPSG:4326, latitude first; only the label and what ArcGIS is asked for differ."""
+    r = api.map(pid, "crs=EPSG:6318&bbox-crs=EPSG:6318&bbox=41.30,-72.95,41.32,-72.92&width=400")
+    assert numbers(r.headers["content-bbox"]) == pytest.approx([41.30, -72.95, 41.32, -72.92])
+    assert r.headers["content-crs"] == f"<{URI.format(6318)}>"
+    assert misplaced(image(r), (-72.95, 41.30, -72.92, 41.32), 6318) <= 0.0008
+    if pid != NAIP:
+        assert parse_qs(urlparse(api.outside.log[-1]).query)["imageSR"] == ["6318"]
+
+
+@pytest.mark.parametrize("pid,epsg", [(ESRI, 6318), (ESRI, 6434), (NAIP, 6318), (NAIP, 26918)])
+@pytest.mark.parametrize("fmt", ["tif", "cog"])
+def test_nad83_geotiff(api, pid, epsg, fmt):
+    api.outside.images = [naip("a", 26918, box_in(26918, side=6000))]
+    box = box_in(epsg) if epsg != 6318 else (-72.95, 41.30, -72.92, 41.32)
+    query = ask(epsg, box if epsg != 6318 else (41.30, -72.95, 41.32, -72.92), width=300, f=fmt)
+    with rasterio.MemoryFile(api.map(pid, query).content) as mem, mem.open() as ds:
+        assert ds.crs.to_epsg() == epsg and tuple(ds.bounds) == pytest.approx(box, rel=1e-9)
+        assert ds.crs.linear_units == "US survey foot" if epsg == 6434 else True
+
+
+def test_areas_change_crs_without_a_datum_shift(api):
+    """A lon/lat area for a projected map: the box around it, and Content-Bbox in the map's CRS."""
+    r = api.map(ESRI, f"{BOX}&crs=EPSG:6434&width=600")
+    got = numbers(r.headers["content-bbox"])
+    want = pyproj.Transformer.from_crs(6318, 6434, always_xy=True).transform_bounds(*BBOX)
+    assert got == pytest.approx(want, abs=1) and misplaced(image(r), got, 6434) <= 0.001
+    r = api.map(ESRI, "center=-72.92,41.31&scale-denominator=10000&width=300&height=200&crs=EPSG:6434")
+    got = numbers(r.headers["content-bbox"])
+    assert (got[2] - got[0]) * FT == pytest.approx(300 * 2.8, rel=1e-6)  # meters on the ground
+    e, n = box_in(6434)[0::2], box_in(6434)[1::2]
+    r = api.map(ESRI, f"subset=E({e[0]}:{e[1]}),N({n[0]}:{n[1]})&subset-crs=EPSG:6434&crs=EPSG:6434&width=100")
+    assert numbers(r.headers["content-bbox"]) == [e[0], n[0], e[1], n[1]]
+
+
+def test_nad83_only_where_the_data_are_nad83(api):
+    for pid, crs in ((PC, 6318), (TILER, 6318), (DEP, 6434), (ESRI, 26918), (NAIP, 6434), (PC, 26918)):
+        for query in (f"crs=EPSG:{crs}", f"bbox-crs=EPSG:{crs}"):
+            detail = api.map(pid, f"{BOX}&{query}", status=400).json()["detail"]
+        assert "EPSG:3857" in detail and f"EPSG:{crs}" not in detail
+    lists = {pid: api.get(f"/collections/{pid}").json() for pid in (ESRI, DEP, NAIP, PC)}
+    codes = {pid: [u.rsplit("/", 1)[1] for u in c["crs"]] for pid, c in lists.items()}
+    assert codes[ESRI] == ["CRS84", "4326", "3857", "6318", "6434"] and codes[DEP][3:] == ["6318"]
+    assert codes[NAIP][3:] == ["6318", *map(str, range(26910, 26920))] and codes[PC][3:] == []
+    assert all("NAD83" in lists[pid]["description"] for pid in (ESRI, DEP, NAIP))
+    assert "NAD83" not in lists[PC]["description"]
+
+
+def test_areas_outside_a_regional_crs(api):
+    api.map(ESRI, "crs=EPSG:6434&bbox=-122,47,-121,48", status=404)
+    api.map(NAIP, "crs=EPSG:26910&bbox=-73,41,-72.9,41.1", status=404)
+    api.map(ESRI, ask(6434, (5, 5, 1, 9)), status=400)  # west of east: no antimeridian here
+    api.map(ESRI, ask(6434, (-9e6, -9e6, -8e6, -8e6)), status=404)
+
+
+def test_default_requests_are_unchanged(api):
+    """Without a NAD83 CRS, ArcGIS is asked exactly what it was before 0.11.0."""
+    api.map(ESRI, BOX + "&width=500&height=400")
+    assert api.outside.log[-1] == (
+        "https://cteco.uconn.edu/ctraster/rest/services/images/Ortho_2023/ImageServer/exportImage?"
+        "bbox=-73.050000000%2C41.200000000%2C-72.800000000%2C41.400000000&bboxSR=4326&imageSR=4326&size=500%2C400"
+        "&adjustAspectRatio=false&format=png32&f=image&bandIds=0%2C1%2C2")
+    api.get(f"/xyz/{ESRI}/16/19490/24506")
+    assert "bboxSR=3857&imageSR=3857&size=512%2C512&adjustAspectRatio=false&format=jpgpng" in api.outside.log[-1]
+
+
+# endregion nad83
+
+
+# region naip-originals
+def naip(name, epsg, bbox, date="2023-07-05", **kw):
+    return {"id": name, "epsg": epsg, "bbox": list(bbox), "date": date, **kw}
+
+
+def items(api) -> list[str]:
+    return [parse_qs(urlparse(u).query)["item"][0] for u in api.outside.log if "/item/bbox/" in u]
+
+
+def test_naip_original_pixels(api):
+    """One image holds the map: only it is asked for, with the map's own area and size."""
+    x0, y0, x1, y1 = box = box_in(26918, side=300)
+    api.outside.images = [naip("west", 26918, (x0 - 5000, y0 - 900, x0 + 200, y1 + 900)),
+                          naip("all", 26918, (x0 - 400, y0 - 900, x1 + 4000, y1 + 900), code=True)]
+    for pid, bands in ((NAIP, "image|1,2,3"), ("naip-cir", "image|4,1,2")):
+        api.outside.log.clear()
+        r = api.map(pid, ask(26918, box, width=1000, height=1000))
+        assert items(api) == ["all"] and r.headers["x-ycgs-provider"] == "pc"
+        url = urlparse(api.outside.log[-1])
+        assert parse_qs(url.query)["asset_bidx"] == [bands] and url.path.endswith("/1000x1000.png")
+        assert [float(v) for v in url.path.split("/")[-2].split(",")] == list(box)
+        assert numbers(r.headers["content-bbox"]) == list(box) and misplaced(image(r), box, 26918) <= 0.0005
+
+
+def test_naip_across_images(api):
+    x0, y0, x1, y1 = box = box_in(26918, side=1200)
+    mid = (x0 + x1) / 2
+    api.outside.images = [naip("west", 26918, (x0 - 5000, y0 - 900, mid + 100, y1 + 900)),
+                          naip("east", 26918, (mid - 100, y0 - 900, x1 + 5000, y1 + 900)),
+                          naip("far", 26918, (x1 + 1, y0, x1 + 6000, y1))]
+    r = api.map(NAIP, ask(26918, box, width=777))
+    im = image(r)
+    assert sorted(items(api)) == ["east", "west"]
+    assert im.getextrema()[3] == (255, 255)  # no gap at the seam
+    assert misplaced(im, box, 26918) <= 0.0005
+    api.outside.images = api.outside.images[:1]  # no image in the east: blank there
+    px = np.asarray(image(api.map(NAIP, ask(26918, box, width=600))))
+    assert px[:, :300, 3].min() == 255 and px[:, 360:, 3].max() == 0
+
+
+def test_naip_gaps_show_the_image_below(api):
+    x0, y0, x1, y1 = box = box_in(26918, side=300)
+    whole = (x0 - 900, y0 - 900, x1 + 900, y1 + 900)
+    api.outside.images = [naip("old", 26918, whole, "2023-07-04"), naip("new", 26918, whole, "2023-07-06")]
+    api.map(NAIP, ask(26918, box, width=100))
+    assert items(api) == ["new"]
+    api.outside.log.clear()
+    api.outside.gap = lambda lon, lat: lon < -72.92
+    api.map(NAIP, ask(26918, box, width=100))
+    assert items(api) == ["new", "old"]
+
+
+def test_naip_zones(api):
+    """At 72 W, an image is in one zone or the other: only those of the zone asked for, never resampled."""
+    west, east = box_in(26918, -72.03, 41.5, 6000), box_in(26919, -71.97, 41.5, 6000)
+    api.outside.images = [naip("west", 26918, west), naip("east", 26919, east)]
+    api.map(NAIP, ask(26918, box_in(26918, -72.0, 41.5, 3000), width=300))
+    assert items(api) == ["west"]
+    api.outside.log.clear()
+    api.map(NAIP, ask(26919, box_in(26919, -72.0, 41.5, 3000), width=300))
+    assert items(api) == ["east"]
+    api.outside.images = api.outside.images[1:]
+    r = api.map(NAIP, ask(26918, box_in(26918, -71.98, 41.5, 500), width=300), status=404)
+    assert "EPSG:26919" in r.json()["detail"] and r.headers["cache-control"] == "no-store"
+    api.outside.images = []
+    assert image(api.map(NAIP, ask(26918, west, width=300))).getextrema()[3] == (0, 0)  # no data: blank
+
+
+def test_naip_limits_and_failures(api):
+    x0, y0, _, _ = box_in(26918)
+    api.outside.images = [naip(f"i{k}", 26918, (x0 + k * 100, y0, x0 + k * 100 + 150, y0 + 900)) for k in range(10)]
+    r = api.map(NAIP, ask(26918, (x0, y0, x0 + 1000, y0 + 900), width=300), status=400)
+    assert "at most 9" in r.json()["detail"] and not items(api)
+    api.map(NAIP, ask(26918, (x0, y0, x0 + 890, y0 + 900), width=300))
+    assert len(items(api)) == 9
+    for path, code, status in (("/search", 500, 502), ("/search", 429, 503), ("i3", 500, 502)):  # never a hole
+        api.outside.fail = lambda url, path=path, code=code: httpx.Response(code) if path in url else None
+        r = api.map(NAIP, ask(26918, (x0, y0, x0 + 890, y0 + 900), width=300), status=status)
+        assert r.headers["cache-control"] == "no-store"
+
+
+# endregion naip-originals
 
 
 # region scaling
