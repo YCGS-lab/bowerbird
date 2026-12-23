@@ -234,7 +234,9 @@ times a day (SMAP) has thousands of entries a year. DynamoDB writes cost
 
 `parent_tile` gives the zoom-8 tile containing a request, or for a
 request larger than one (zooms below 8, or one crossing a tile edge) the
-smallest tile containing it.
+smallest tile containing it. Bounds are first moved in by 1e-9 degrees on
+each side: a tile's computed bounds can lie a rounding error outside it,
+and it would then count as crossing into its neighbour.
 
 A search over several collections (NISAR's V1 and provisional,
 `collection_concept_id: A,B`) is one lookup: its query holds the list, CMR

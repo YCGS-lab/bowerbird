@@ -99,6 +99,59 @@ def test_parent_tile():
     assert granules.parent_tile((-180, -90, 180, 90)) == Tile(0, 0, 0)
 
 
+@pytest.mark.parametrize("z", [0, 1, 2, 3, 4, 5, 6, 7])
+def test_every_tile_is_its_own_parent(z):
+    """Whichever way the rounding of its bounds goes (e.g. 4/28/6: west -157.50000000000003)."""
+    tiles = [Tile(x, y, z) for x in range(2**z) for y in range(2**z)]
+    assert [t for t in tiles if granules.parent_tile(WEB_MERCATOR_TMS.bounds(t)) != t] == []
+
+
+@pytest.mark.parametrize("z", [5, 7, 9])
+def test_every_tile_above_the_cache_zoom_has_its_ancestor_as_parent(z):
+    up = 3  # zooms between the tile and its parent
+    if z == 9:  # the real cache zoom: one row and one column of tiles, x and y being independent
+        up = z - granules.CACHE_ZOOM
+        tiles = [Tile(i, 3 * i % 2**z, z) for i in range(2**z)] + [Tile(3 * i % 2**z, i, z) for i in range(2**z)]
+    else:
+        tiles = [Tile(x, y, z) for x in range(2**z) for y in range(2**z)]
+    wrong = [
+        t
+        for t in tiles
+        if granules.parent_tile(WEB_MERCATOR_TMS.bounds(t), z - up) != Tile(t.x >> up, t.y >> up, z - up)
+    ]
+    assert wrong == []
+
+
+def test_parent_of_box_across_a_tile_edge():
+    west, south, east, north = WEB_MERCATOR_TMS.bounds(Tile(75, 95, 8))
+    x, y, d = (west + east) / 2, (south + north) / 2, 1e-6  # ~10 cm over the edge
+    for box, neighbour in [
+        ((west - d, y, x, y), Tile(74, 95, 8)),
+        ((x, y, east + d, y), Tile(76, 95, 8)),
+        ((x, south - d, x, y), Tile(75, 96, 8)),
+        ((x, y, x, north + d), Tile(75, 94, 8)),
+    ]:
+        t = granules.parent_tile(box)
+        assert t.z < 8
+        for inside in (Tile(75, 95, 8), neighbour):
+            up = 8 - t.z
+            assert (inside.x >> up, inside.y >> up) == (t.x, t.y)
+
+
+def test_parent_of_points_and_world_edges():
+    def point(lon, lat):
+        return granules.parent_tile((lon, lat, lon, lat))
+
+    assert point(-72.93, 41.31) == Tile(76, 95, 8)
+    # on the world's edges, and past the Web Mercator latitudes
+    assert point(-180, 90) == Tile(0, 0, 8)
+    assert point(180, -90) == Tile(255, 255, 8)
+    # on a tile corner: one of the zoom-8 tiles that touch it
+    assert point(0, 0) in [Tile(x, y, 8) for x in (127, 128) for y in (127, 128)]
+    # smaller than the rounding allowance
+    assert granules.parent_tile((-72.93, 41.31, -72.93 + 1e-10, 41.31 + 1e-10)) == Tile(76, 95, 8)
+
+
 def test_select_like_get_granules():
     shape = shapely.geometry.box(-73.0, 41.0, -72.9, 41.1)
     gs = [

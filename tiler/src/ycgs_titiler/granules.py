@@ -61,6 +61,8 @@ INTERSECT_SLACK = 1e-3
 DEFAULT_LIMIT = 100
 KIND = "cmr-granules"
 MAX_LAT = 85.0511287798066
+# Degrees (~0.1 mm): over the rounding error of tile bounds, under any tile's size
+EDGE_EPS = 1e-9
 WORLD = shapely.box(-180, -90, 180, 90)
 
 
@@ -141,12 +143,22 @@ def prefer(granules: list[Granule], order: list[str]) -> list[Granule]:
 
 
 # region parent-tile
+def _inset(lo: float, hi: float, limit: float) -> tuple[float, float]:
+    """[lo, hi] moved in by EDGE_EPS at both ends (to its middle if smaller than that), within +-limit."""
+    mid = (lo + hi) / 2
+    inner = min(lo + EDGE_EPS, mid), max(hi - EDGE_EPS, mid)
+    limit -= EDGE_EPS
+    return max(-limit, min(inner[0], limit)), max(-limit, min(inner[1], limit))
+
+
 def parent_tile(bounds: tuple[float, float, float, float], zoom: int = CACHE_ZOOM) -> Tile:
-    """The highest-zoom tile, at most `zoom`, containing lon/lat `bounds`."""
+    """The highest-zoom tile, at most `zoom`, containing lon/lat `bounds`.
+
+    The bounds of a tile are computed, and may lie a rounding error outside it: all
+    four edges are moved in, so that a tile is in itself, not in its neighbour too."""
     minx, miny, maxx, maxy = bounds
-    eps = 1e-9
-    w, e = max(minx, -180.0), min(maxx, 180.0) - eps
-    s, n = max(miny, -MAX_LAT) + eps, min(maxy, MAX_LAT)
+    w, e = _inset(minx, maxx, 180.0)
+    s, n = _inset(miny, maxy, MAX_LAT)
     for z in range(zoom, 0, -1):
         if (t := WEB_MERCATOR_TMS.tile(w, n, z)) == WEB_MERCATOR_TMS.tile(e, s, z):
             return t
