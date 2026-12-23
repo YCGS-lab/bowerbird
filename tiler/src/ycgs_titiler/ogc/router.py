@@ -224,9 +224,11 @@ async def _respond(send: Send, status: int, headers: dict[str, str], body: bytes
     await send({"type": "http.response.body", "body": body})
 
 
-async def _error(send: Send, status: int, detail: str) -> None:
-    await _respond(send, status, {"content-type": "application/json", "cache-control": "no-store"},
-                   json.dumps({"detail": detail}).encode())
+async def _error(send: Send, status: int, detail: str, retry_after: str | None = None) -> None:
+    headers = {"content-type": "application/json", "cache-control": "no-store"}
+    if retry_after:
+        headers["retry-after"] = retry_after
+    await _respond(send, status, headers, json.dumps({"detail": detail}).encode())
 
 
 class OGCMiddleware:
@@ -355,6 +357,11 @@ class OGCMiddleware:
             # body: never pass one on as a tile (CloudFront would keep it for a year).
             logger.warning("%s: 200 with %s instead of an image: %s", target.provider, ctype, r.content[:200])
             await _error(send, 502, f"{target.provider}: the provider returned {ctype.split(';')[0]}, not an image")
+            return
+        if r.status_code == 429:  # the provider throttles us: our service is briefly unavailable, retry
+            logger.warning("%s: 429 Too Many Requests", target.provider)
+            await _error(send, 503, f"{target.provider}: the provider is throttling requests; retry shortly",
+                         retry_after=r.headers.get("retry-after", "60"))
             return
         ok = r.status_code == 200
         headers = {

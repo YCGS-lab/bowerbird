@@ -8,6 +8,7 @@ import re
 from functools import lru_cache
 
 import httpx2 as httpx
+import numpy as np
 import obstore
 import obstore.store
 from cachetools import TTLCache
@@ -126,8 +127,12 @@ def list_dimension(ds: Dataset, start: dt.datetime, end: dt.datetime, limit: int
     spec = ds.time
     assert isinstance(spec, DimensionTime)
     xds = open_dataset(ds.params["url"], group=ds.params.get("group"))
-    coord = xds[spec.dim].sel({spec.dim: slice(iso(start).rstrip("Z"), iso(end).rstrip("Z"))})
-    return [{"datetime": str(v)[:19] + "Z"} for v in coord.values[:limit]]
+    # A mask, not a label slice: ECMWF's ARCO store briefly holds its times out of order (most
+    # likely while it appends), and pandas refuses to slice a non-monotonic index by label.
+    values = xds[spec.dim].values
+    lo, hi = (np.datetime64(iso(t).rstrip("Z")) for t in (start, end))
+    picked = np.unique(values[(values >= lo) & (values <= hi)])  # sorted, each time once
+    return [{"datetime": str(v)[:19] + "Z"} for v in picked[:limit]]
 
 
 # endregion dimension-time

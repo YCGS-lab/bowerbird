@@ -11,11 +11,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import re
 from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import FastAPI, Query
+from fastapi.responses import JSONResponse
+from rasterio.errors import RasterioIOError
 from starlette.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 from titiler.core.dependencies import DefaultDependency
@@ -33,6 +37,10 @@ from .readers import MissingCredentials, MultiVarReader, URLNotAllowed, check_ur
 from .router import PresetMiddleware
 from .router import router as presets_router
 from .settings import settings
+
+logger = logging.getLogger(__name__)
+# GDAL's message when a remote file's host throttles (CHIRPS's answers AWS with 429) or fails
+HOST_BUSY = re.compile(r"HTTP response code: (429|5\d\d)\b")
 
 
 # region multivar-params
@@ -80,6 +88,14 @@ def create_app() -> FastAPI:
         {**DEFAULT_STATUS_CODES, URLNotAllowed: 403, MissingCredentials: 503, KeyError: 404, timeres.TimeError: 400},
     )
 
+    @app.exception_handler(RasterioIOError)
+    async def rasterio_io_error(request, exc: RasterioIOError):
+        # A host that throttled or failed is worth a retry: 503, not 500. Neither is cached.
+        busy = bool(HOST_BUSY.search(str(exc)))
+        logger.error("%s: %s", request.url.path, exc, exc_info=not busy)
+        headers = {"cache-control": "no-store", **({"retry-after": "60"} if busy else {})}
+        return JSONResponse({"detail": str(exc)}, status_code=503 if busy else 500, headers=headers)
+
     xarray = TilerFactory(
         reader=MultiVarReader,
         reader_dependency=MultiVarParams,
@@ -106,8 +122,6 @@ def create_app() -> FastAPI:
 
     ogc = "ogc" in settings.feature_set
     if ogc:
-        from fastapi.responses import JSONResponse
-
         from .ogc import products as ogc_products
         from .ogc.router import router as ogc_router
 

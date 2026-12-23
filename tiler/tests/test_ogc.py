@@ -80,6 +80,14 @@ def test_proxy_never_caches_an_error_sent_as_200(client, monkeypatch, ctype, bod
     assert "not an image" in r.json()["detail"]
 
 
+def test_proxy_turns_a_providers_429_into_503(client, monkeypatch):
+    monkeypatch.setattr(R, "_client", httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda req: httpx.Response(429, text="slow down", headers={"retry-after": "5"}))))
+    r = client.get("/xyz/ct-ortho-truecolor/16/19490/24506.png?upstream=proxy")
+    assert r.status_code == 503 and r.headers["cache-control"] == "no-store"
+    assert r.headers["retry-after"] == "5"
+
+
 def test_pc_tile_without_scenes_is_empty(client, monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/register"):

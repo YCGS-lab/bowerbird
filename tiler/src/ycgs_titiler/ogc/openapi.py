@@ -95,6 +95,8 @@ def spec() -> dict[str, Any]:
         "400": _error("Invalid parameter (time, option, bbox)."),
         "404": _error("Unknown collection, or no data for that time step (e.g. a year without a survey)."),
         "502": _error("The data source or outside provider failed; retry later."),
+        "503": _error("The data source or outside provider is throttling requests or briefly unavailable; "
+                      "retry after `Retry-After` seconds. Never cached."),
     }
     tile_responses = {
         "200": {"description": "The tile.", **IMAGE,

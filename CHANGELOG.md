@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.1 (2026-12-22)
+
+- **ERA5-Land dates** no longer fail while ECMWF appends to its store. Its time
+  coordinate can briefly be out of order, and pandas refuses to slice such an index by
+  label: `/collections/era5-*/times` answered 404, cacheable for an hour. Times are now
+  picked with a mask, sorted, each once.
+- Listing times when the data's host fails (CMR, a Zarr store, a bucket) answers 503 with
+  `Retry-After: 60`, never cached, instead of a 404 or 500.
+- A provider that throttles us or fails is a 503 with `Retry-After`, never cached: a
+  remote file's host answering 429 or 5xx (CHIRPS's host answers AWS with 429; before, a
+  500), and a proxied provider's 429 (before, passed on as 429).
+
 ## 0.9.0 (2026-12-22)
 
 Bowerbird gets every map from one API. Upgrading a deployment from 0.8.x: Docs → Build →
