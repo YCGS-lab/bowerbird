@@ -112,6 +112,71 @@ def test_catalog_and_times(client):
     ]
 
 
+def test_times_from_a_store_whose_times_are_out_of_order(client, monkeypatch):
+    """ECMWF's ARCO store briefly holds its times out of order; pandas then refuses a label slice
+    (a KeyError, answered as a 404 cacheable for an hour). The list comes back sorted, each time once."""
+    import numpy as np
+    import pandas as pd
+    import xarray as xr
+
+    from ycgs_titiler import readers
+
+    times = pd.to_datetime(
+        [
+            "2026-07-20T11:00",
+            "2026-07-20T09:00",
+            "2026-07-20T12:00",
+            "2026-07-20T10:00",
+            "2026-07-20T11:00",
+            "2026-07-20T13:00",
+        ]
+    )
+    xds = xr.Dataset({"2m_temperature": ("time", np.zeros(times.size))}, coords={"time": times})
+    with pytest.raises(KeyError):  # what the label slice did
+        xds["time"].sel(time=slice("2026-07-20T09:30", "2026-07-20T12:00"))
+    monkeypatch.setattr(readers, "open_dataset", lambda url, group=None: xds)
+    r = client.get("/datasets/t2m/times?start=2026-07-20T09:30&end=2026-07-20T12:00")
+    assert r.status_code == 200, r.text
+    assert [t["datetime"] for t in r.json()["times"]] == [
+        "2026-07-20T10:00:00Z",
+        "2026-07-20T11:00:00Z",
+        "2026-07-20T12:00:00Z",
+    ]
+
+
+def test_times_when_the_data_host_fails_are_503_and_not_cached(client, monkeypatch):
+    from ycgs_titiler import readers
+
+    def fail(url, group=None):
+        raise OSError("connection reset")
+
+    monkeypatch.setattr(readers, "open_dataset", fail)
+    r = client.get("/datasets/t2m/times?start=2026-07-20T10:00&end=2026-07-20T12:00")
+    assert r.status_code == 503, r.text
+    assert r.headers["cache-control"] == "no-store" and r.headers["retry-after"] == "60"
+
+
+@pytest.mark.parametrize(
+    "message,status",
+    [
+        ("HTTP response code: 429", 503),  # CHIRPS's host throttling AWS
+        ("HTTP response code: 503", 503),
+        ("HTTP response code: 404", 500),
+        ("not recognized as a supported file format", 500),
+    ],
+)
+def test_remote_file_errors(client, message, status):
+    from rasterio.errors import RasterioIOError
+
+    def boom():
+        raise RasterioIOError(message)
+
+    client.app.add_api_route("/boom", boom)
+    r = client.get("/boom")
+    assert r.status_code == status and r.headers["cache-control"] == "no-store"
+    assert ("retry-after" in r.headers) == (status == 503)
+
+
 def test_xarray_endpoint_multi_variable(client, multivar_nc):
     r = client.get(
         "/xarray/point/-72.9,41.3", params={"url": multivar_nc, "variables": ["a", "b"], "expression": "b1*b2"}

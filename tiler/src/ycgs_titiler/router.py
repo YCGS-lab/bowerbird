@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import math
 import os
 import re
@@ -40,6 +41,8 @@ from .presets import (
     catalog,
 )
 from .settings import settings
+
+logger = logging.getLogger(__name__)
 
 # region data-route
 DATA_RE = re.compile(
@@ -329,6 +332,11 @@ def get_times(
         times = timeres.list_times(catalog(), ds, start, end)
     except timeres.TimeError as e:
         raise HTTPException(400, str(e)) from e
+    except Exception as e:
+        # The data's host (CMR, a Zarr store, a bucket) failed: worth a retry, never a cached 404.
+        logger.exception("%s: listing times failed", dataset_id)
+        raise HTTPException(503, f"{dataset_id}: the data's host failed to list times ({type(e).__name__})",
+                            headers={"cache-control": "no-store", "retry-after": "60"}) from e
     return {"dataset": dataset_id, "kind": ds.time.kind, "count": len(times), "times": times}
 
 
