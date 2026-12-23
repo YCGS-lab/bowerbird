@@ -36,7 +36,8 @@ RUN find /asset -type d \( -name tests -o -name test \) -prune -exec rm -rf {} +
 # - byte-identical across builds.
 # Measurements and alternatives: docs/tiler/package-size-evaluation.md.
 # router.zip is the OGC API's front (ycgs_titiler.router_handler): metadata,
-# outside providers and PMTiles, without GDAL, xarray or numpy; it invokes the
+# outside providers, PMTiles and image formats (Pillow), without GDAL, xarray or
+# numpy; it invokes the
 # tiler function for what it renders (docs/tiler/single-api.md).
 FROM builder AS zipbuild
 RUN dnf install -y gcc gcc-c++ binutils && dnf clean all
@@ -44,7 +45,7 @@ RUN rm -rf /asset/numpy /asset/numpy.libs /asset/numpy-*.dist-info \
  && uv pip install --no-cache --target /asset --no-deps --no-binary numpy \
       "$(grep '^numpy==' /build/requirements.txt)" \
       -C setup-args=-Dallow-noblas=true -C setup-args=-Dblas=none -C setup-args=-Dlapack=none
-COPY package/slim.py package/trim.txt /build/
+COPY package/slim.py package/trim.txt package/trim-router.txt /build/
 COPY src/ycgs_titiler /asset/ycgs_titiler
 RUN mkdir -p /asset/lib && cp /usr/lib64/libexpat.so.1 /asset/lib/ \
  && python /build/slim.py /asset /tiler.zip --strip --share-proj-data --trim /build/trim.txt
@@ -52,13 +53,13 @@ RUN uv pip install --no-cache --target /router \
       "$(grep '^fastapi==' /build/requirements.txt)" "$(grep '^httpx==' /build/requirements.txt)" \
       "$(grep '^mangum==' /build/requirements.txt)" "$(grep '^pyyaml==' /build/requirements.txt)" \
       "$(grep '^anyio==' /build/requirements.txt)" "$(grep '^obstore==' /build/requirements.txt)" \
-      "$(grep '^pmtiles==' /build/requirements.txt)" \
+      "$(grep '^pmtiles==' /build/requirements.txt)" "$(grep '^pillow==' /build/requirements.txt)" \
  && mkdir -p /router/ycgs_titiler/ogc \
  && cp /asset/ycgs_titiler/__init__.pyc /asset/ycgs_titiler/lookups.pyc /asset/ycgs_titiler/edge.pyc \
        /asset/ycgs_titiler/limits.pyc \
        /asset/ycgs_titiler/router_handler.pyc /router/ycgs_titiler/ \
  && cp /asset/ycgs_titiler/ogc/*.pyc /asset/ycgs_titiler/ogc/products.yaml /router/ycgs_titiler/ogc/ \
- && python /build/slim.py /router /router.zip --strip
+ && python /build/slim.py /router /router.zip --strip --trim /build/trim-router.txt
 
 # The zip in a clean runtime: every shared object loads, and the handler imports.
 FROM public.ecr.aws/lambda/python:${PYTHON_VERSION} AS zipcheck
@@ -70,7 +71,10 @@ RUN cd ${LAMBDA_TASK_ROOT} && python -m zipfile -e /tmp/tiler.zip . \
 from ycgs_titiler.ogc import router, hybrid; print('zip import OK')"
 COPY --from=zipbuild /router.zip /tmp/router.zip
 RUN mkdir /tmp/router && cd /tmp/router && python -m zipfile -e /tmp/router.zip . \
- && cd /tmp/router && python -c "from ycgs_titiler.router_handler import handler; print('router import OK')"
+ && cd /tmp/router && python -c "from ycgs_titiler.router_handler import handler; print('router import OK')" \
+ && python -c "from ycgs_titiler.ogc import imaging as I; im = I.blank(600, 400, (9, 8, 7, 255)); \
+geo = I.Geo(4326, (-73, 41, -72, 42)); \
+assert all(I.decode(I.encode(im, f, geo)).size == im.size for f in I.MEDIA_TYPES); print('router formats OK')"
 
 FROM scratch AS zip
 COPY --from=zipcheck /tmp/tiler.zip /tmp/router.zip /

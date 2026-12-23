@@ -58,9 +58,10 @@ def test_dispatcher_serves_pmtiles_first(bucket, monkeypatch):
     monkeypatch.setattr(H, "S3Store", lambda bucket_name: bucket)
     monkeypatch.setattr(R, "pc_search", lambda body: "search123")
     c = TestClient(create_app(), follow_redirects=False)
-    r = c.get("/xyz/landsat-truecolor/12/1209/1531.png")
+    r = c.get("/xyz/landsat-truecolor/12/1209/1531")  # as it is in the archive
     assert r.status_code == 200 and r.content == b"RIFF-tile-c"
     assert r.headers["x-ycgs-provider"] == "pmtiles" and r.headers["content-type"] == "image/webp"
+    assert c.get("/xyz/landsat-truecolor/12/1209/1531.webp").status_code == 502  # not really an image
     r = c.get("/xyz/landsat-truecolor/12/1300/1531.png")
     assert r.status_code == 302 and r.headers["x-ycgs-provider"] == "pc"
     # an explicit provider skips the archives

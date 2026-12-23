@@ -1,0 +1,15 @@
+# What router.zip leaves out of Pillow (package/slim.py --trim; same format as trim.txt). The router
+# reads and writes PNG, JPEG, WebP and TIFF (ogc/imaging.py): no AVIF, fonts, color management or Tk,
+# nor the libraries only they link. The Dockerfile's zipcheck writes and reads each format.
+path PIL/_avif.*.so
+path PIL/_imagingcms.*.so
+path PIL/_imagingft.*.so
+path PIL/_imagingmath.*.so
+path PIL/_imagingmorph.*.so
+path PIL/_imagingtk.*.so
+path pillow.libs/libavif*
+path pillow.libs/libbrotli*
+path pillow.libs/libfreetype*
+path pillow.libs/libharfbuzz*
+path pillow.libs/liblcms2*
+path pillow.libs/libpng16*

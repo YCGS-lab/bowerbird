@@ -4,7 +4,8 @@ Bowerbird draws every map from one URL scheme on the tiler's CloudFront
 domain, the **OGC API dispatcher**:
 
 ```
-GET /xyz/{collection}/{z}/{x}/{y}.png[?datetime=…][&pixel_selection=…][&max_cloud_cover=…][&api_key=…]
+GET /xyz/{collection}/{z}/{x}/{y}[.png][?datetime=…][&pixel_selection=…][&max_cloud_cover=…][&api_key=…]
+GET /collections/{collection}/map?bbox=…    # one image of an area: PNG, JPEG, WebP, GeoTIFF
 GET /collections                       # every map, its zoom range, tile size, deployment, providers
 GET /collections/{collection}/times    # time steps of a product this tiler renders (ERA5-Land)
 ```
@@ -77,6 +78,109 @@ the wrong region, `4xx`/`5xx` JSON errors otherwise.
   Zarr store, comes from `/collections/era5-t2m/times` (the preset's
   `/datasets/era5-land-t2m/times`).
 
+### Formats <Badge type="warning" text="decision" />
+
+The format asked for is the format sent, from every provider: an extension
+or `f` (`png`, `jpg`, `webp`, `tif`, `cog`, or a media type), else the
+`Accept` header, else the default: PNG for maps, and for tiles whatever
+their provider made. The website uses the last (`/xyz/…/{y}` without an
+extension), which is mostly WebP from PMTiles and is never re-encoded.
+`f` a collection cannot give is a 400; an `Accept` with no image format is
+a 406. Basemaps and Planet are redirects, so they come only as they are
+(their `/xyz/….png` addresses keep working whatever the format).
+
+The router converts with Pillow (`ogc/imaging.py`), and only when it has
+to. A provider that can send the final image is asked for that format, and
+its bytes are passed on. Otherwise it is asked for lossless PNG, converted
+once. JPEG has no transparency and ArcGIS fills gaps with black, so ArcGIS
+is asked for `jpgpng`: a JPEG when the image has no gaps, which is passed
+on, else a PNG to flatten onto the background.
+
+The cache key has no `Accept`, so CloudFront's viewer-request function
+turns one that names an image format into `f=…` before the cache, on `/map`
+and OGC tiles only. A test runs that function against the router's rules.
+
+**GeoTIFF** (`f=tif`): 8-bit RGBA, pixel-interleaved, deflate, strips and no
+overviews, with the CRS and position tags. Image viewers open it like any
+TIFF. **Cloud-optimized GeoTIFF**, by OGC 21-026, on request:
+
+```bash
+curl "$API/collections/ct-ortho-truecolor/map?bbox=-72.95,41.28,-72.9,41.32&width=1000&f=cog" -o map.tif
+# the same by media type
+curl -H "Accept: image/tiff; application=geotiff; profile=cloud-optimized" "$API/…"
+# or with the profile's URI
+curl -H "Accept: image/tiff; application=geotiff" \
+     -H "Accept-Profile: <http://www.opengis.net/def/profile/geotiff/cloud-optimized>" "$API/…"
+```
+
+It has 512-pixel tiles and overviews down to one tile, and answers with
+`Content-Type: image/tiff; application=geotiff; profile=cloud-optimized`,
+`Content-Profile` and a `rel="profile"` link. Both kinds take the layout
+parameters of the OGC API - Coverages draft: `tiling`, `tile-width`,
+`tile-height`, `overview-count`, `compression`, `predictor`, `interleave`.
+
+::: warning Size limit
+Lambda sends at most 6 MB, about 4.6 MB of image. Aerial imagery as PNG or
+GeoTIFF can pass that well below 2048 x 2048 pixels, and overviews add up to
+a third. The answer is then a `413` that suggests a smaller size or JPEG,
+never a silently degraded image.
+:::
+
+### OGC conformance <Badge type="tip" text="standard" />
+
+`/conformance` lists a class only if `tests/test_ogc_maps.py` checks its
+requirements:
+
+| Standard | Classes |
+|---|---|
+| Common 1 and 2 (1.0) | core, landing page, JSON; collections, JSON |
+| Maps 1 (1.0) | core, collection map, tilesets, background, scaling, display resolution, spatial subsetting, datetime, CRS, PNG, JPEG, TIFF, CORS, API operations |
+| Tiles 1 (1.0) | core, tileset, tilesets list, geodata tilesets, PNG, JPEG |
+
+`/xyz` is a common convention, not an OGC standard.
+
+- **Maps** default to longitude / latitude (CRS84); `crs` can be
+  `EPSG:4326` (latitude first in `bbox` and `Content-Bbox`) or `EPSG:3857`.
+  `Content-Crs`, `Content-Bbox` and `Content-Datetime` say what the image
+  shows. A missing width or height follows the area's shape on the ground.
+  An area without data is a blank image. Without an area: the whole
+  collection or, if its data are too detailed, a view around New Haven.
+- **Maps of Landsat and NAIP** are joined from up to 25 tiles, because
+  Planetary Computer has no maps. The router asks for them through our own
+  CloudFront `/xyz` URLs, 6 at a time. A map with a failed tile fails, with
+  no holes; the tiles that worked are cached, so asking again only fetches
+  the rest.
+- **Tiles** have 512 pixels, so their tile matrix set is our own,
+  `WebMercatorQuad512` (`/tileMatrixSets/WebMercatorQuad512`): the rows and
+  columns of `WebMercatorQuad` with twice the pixels. Declaring the
+  registered 256-pixel set made GDAL fail and other clients misplace tiles.
+  Basemaps and Planet have 256 pixels and stay on `WebMercatorQuad`.
+- **Known exception.** Map tiles take `bgcolor`, `width` and the other image
+  parameters, as the Maps *tilesets* class requires, except those of
+  basemaps and Planet: they are redirects, and answer 400.
+- **Unknown parameters** are a 400 on `/map` and OGC tiles (Common requires
+  it). `/xyz` ignores them.
+
+### GDAL and QGIS <Badge type="tip" text="standard" />
+
+GDAL's OGCAPI driver opens a collection by its tiles (the default) or its
+map:
+
+```bash
+gdalinfo "OGCAPI:$API/"                                   # every collection (the slash matters)
+gdal_translate -projwin -8121000 5063000 -8115000 5057000 -outsize 1024 0 \
+  "OGCAPI:$API/collections/landsat-truecolor" newhaven.tif
+gdal_translate -oo API=MAP -projwin -72.95 41.32 -72.9 41.28 -outsize 1024 0 \
+  "OGCAPI:$API/collections/landsat-truecolor" newhaven-lonlat.tif
+```
+
+In QGIS, add the same `OGCAPI:…` name as a raster layer, or an XYZ layer
+with `$API/xyz/{collection}/{z}/{x}/{y}.png` (tile resolution: high). The
+driver compares link relations as text and only knows `http://…`, while
+Maps 1.0 specifies `https://…`, so every relation is given both ways.
+`pytest -m gdal` runs the real driver against the API; with
+`YCGS_LIVE_API=https://… pytest -m "gdal and live"`, against a deployment.
+
 ### Documentation <Badge type="tip" text="standard" />
 
 The public API is described in **OpenAPI 3.1** (`ogc/openapi.py`, served
@@ -114,9 +218,10 @@ and its palettes would not match Bowerbird's keys.
 
 With `tiler_router` (default on in `terraform/complete`), API Gateway calls
 a small router Lambda per region (`router.zip`: FastAPI, httpx, Mangum,
-PyYAML, obstore, pmtiles; no GDAL, xarray or numpy). It answers what needs
-no rendering itself: the metadata, outside providers (proxied or
-redirected) and PMTiles. Tiler-rendered tiles, `/datasets/…`, `/cmr/…` and
+Pillow, PyYAML, obstore, pmtiles; no GDAL, xarray or numpy; 33 MB unzipped).
+It answers what needs no rendering itself: the metadata, outside providers
+(proxied or redirected), PMTiles, and converting, joining and georeferencing
+images. Tiler-rendered tiles, `/datasets/…`, `/cmr/…` and
 `/collections/{id}/times` are a direct Lambda Invoke of the tiler's `live`
 alias. Only rendering pays for the tiler's cold start; a rendered tile pays
 both cold starts in a row plus the Invoke hop.
@@ -154,7 +259,8 @@ that covers hundreds of granules, a whole-world map, or nonsense indices
 CloudFront can never answer from cache. Each request is kept to about what
 the website itself asks for, on the OGC API (`/xyz`, `/collections`) and
 on the tiler's own endpoints (`/datasets`, `/cmr`, `/xarray`, `/cog`),
-which stay public. Answers are `400` (with `no-store`), or `404` (cached a
+which stay public. Answers are `400` (with `no-store`), `413` for a map with too many
+pixels or bytes, or `404` (cached a
 day, as an empty tile) for a rendered product's tile outside its zooms.
 
 | Limit | Default | Why |
@@ -164,7 +270,9 @@ day, as an empty tile) for a rendered product's tile outside its zooms.
 | Image size | 2048 px a side (tile size x scale, maps, bbox, preview) | Larger images exceed Lambda's 6 MB response anyway |
 | Map resolution (rendered products) | no coarser than its tiles a zoom below min zoom | A render's cost follows the area read, not the pixels returned |
 | `datetime` interval | start before end; at most 366 days, or the product's window (Landsat 366, NISAR 90) | Window medians and means read every scene in the interval |
-| Intervals on other products | only exactly one time step | Anything else means nothing to them and defeats the cache |
+| Intervals on other products | `/xyz`: only exactly one time step. Maps and OGC tiles: any, answered with one step in it (`Content-Datetime`) | They show one step at a time |
+| Joined maps (Landsat, NAIP) | 25 tiles | Each uncached tile is a request to the provider |
+| Image bytes | 4.65 MB (`YCGS_MAX_RESPONSE_BYTES`) | Lambda's 6 MB response, base64 |
 | Dates | 1900-01-01 to a step (raw endpoints: a year) after now | Nothing exists outside; junk dates are uncacheable misses |
 | `items_limit` | 100 granules (titiler-cmr's default) | Each granule is a read per tile |
 | `exitwhenfull=false`, `skipcovered=false` | only with a `datetime` | Without one, CMR's whole archive over the tile is read |
