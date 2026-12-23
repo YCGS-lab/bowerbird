@@ -22,6 +22,36 @@
   up, including pre-filled ones; only its zoom 2 and 3 tiles move (pre-fill them again if you
   use `--zooms` that low).
 
+## 0.10.0 (2026-12-23)
+
+The API now does what its `/conformance` says, sends the format asked for, and opens in GDAL
+and QGIS. Upgrading: apply the API first, then deploy the website; then purge
+`/collections/*`, `/xyz/*`, `/conformance`, `/openapi.json` and `/` in CloudFront, which
+keeps images in the wrong format for up to a year.
+
+- **Formats**: `f=`, a file extension or `Accept` gives that format from every provider (before,
+  `.png` could be a JPEG or WebP). New: `f=tif`, a GeoTIFF (RGBA, deflate, with its CRS and
+  position), and `f=cog`, a cloud-optimized one with overviews, also by media type and profile.
+- **Maps** (`/collections/{id}/map`): `crs`, `center`, `subset`, `scale-denominator`,
+  `mm-per-pixel`, `bgcolor`, `transparent` and open time intervals; `Content-Crs`,
+  `Content-Bbox` and `Content-Datetime` headers. Landsat and NAIP have maps, joined from tiles.
+- **GDAL's OGCAPI driver** opens every collection that has maps, by default options, tiles or map.
+- Metadata: tilesets with row and column limits and their tile matrix set, `crs` lists, valid
+  temporal extents; the landing page and `/conformance` list only what is implemented.
+- A provider's HTML error page is a JSON 502, after one retry; before, it was passed on.
+
+Changed behavior:
+
+- Maps are in longitude / latitude (CRS84) unless `crs=EPSG:3857` asks otherwise; before, always
+  Web Mercator without saying so. They are never redirects. Areas without data are blank images,
+  not 204s.
+- `/xyz/….png` is PNG, often larger than the WebP it was. `/xyz/{id}/{z}/{x}/{y}` without an
+  extension is the provider's own format; the website uses it.
+- OGC tiles of 512 pixels are at `/map/tiles/WebMercatorQuad512/…`; `WebMercatorQuad` is a 404
+  that names the new path (basemaps and Planet stay on it).
+- Unknown query parameters are a 400 on maps and OGC tiles. Images over 2048 pixels a side
+  (before, 400) or about 4.6 MB are a 413.
+
 ## 0.9.2 (2026-12-23)
 
 - **Maps of the ArcGIS collections** (`ct-ortho-*`, `ct-lidar-*`, `3dep-*`) cover exactly the

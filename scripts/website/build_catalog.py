@@ -5,7 +5,7 @@
 """Write website/catalog.json: the image menu for the web viewer.
 
 Every product on the website is a collection of the tile API (tiler/,
-`/xyz/{collection}/{z}/{x}/{y}.png`), which renders it on the server; the
+`/xyz/{collection}/{z}/{x}/{y}`), which renders it on the server; the
 catalog says which collection (COLLECTIONS), how its tiles are cut (tile size,
 deepest zoom), how its timesteps are listed and picked, and the text around
 the image (title, subtitle, colorbar, source, links).

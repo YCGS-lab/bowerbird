@@ -19,6 +19,8 @@ from typing import Annotated
 
 from fastapi import FastAPI, Query
 from fastapi.responses import JSONResponse
+from morecantile import TileMatrixSet
+from morecantile import tms as default_tms
 from rasterio.errors import RasterioIOError
 from starlette.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -73,8 +75,6 @@ def allowed_cog_url(url: Annotated[str, Query(description="Dataset URL (allow-li
 # endregion cog-path
 
 
-
-
 # region create-app
 def create_app() -> FastAPI:
     app = FastAPI(
@@ -106,7 +106,13 @@ def create_app() -> FastAPI:
     cog = CogTilerFactory(path_dependency=allowed_cog_url, router_prefix="/cog")
     app.include_router(cog.router, prefix="/cog", tags=["Cloud-Optimized GeoTIFF by URL"])
     app.include_router(presets_router, prefix="/datasets", tags=["Dataset presets"])
-    app.include_router(TMSFactory().router, tags=["Tiling Schemes"])
+    ogc = "ogc" in settings.feature_set
+    tms = default_tms
+    if ogc:
+        from .ogc.metadata import TMS512, tile_matrix_set
+
+        tms = default_tms.register({TMS512: TileMatrixSet(**tile_matrix_set())}, overwrite=True)
+    app.include_router(TMSFactory(supported_tms=tms).router, tags=["Tiling Schemes"])
     app.include_router(ColorMapFactory().router, tags=["ColorMaps"])
 
     if "cmr" in settings.feature_set:
@@ -120,9 +126,9 @@ def create_app() -> FastAPI:
                 ),
             )
 
-    ogc = "ogc" in settings.feature_set
     if ogc:
         from .ogc import products as ogc_products
+        from .ogc.router import EXPOSE_HEADERS
         from .ogc.router import router as ogc_router
 
         app.include_router(ogc_router)
@@ -135,21 +141,8 @@ def create_app() -> FastAPI:
     def healthz():
         return {"ok": True, "region": os.environ.get("AWS_REGION"), "features": sorted(settings.feature_set)}
 
-    @app.get("/", include_in_schema=False)
+    @app.get("/", include_in_schema=False)  # with `ogc`, its landing page (ogc/metadata.py) comes first
     def landing():
-        if ogc:  # OGC API - Common landing page: the public API (ogc/openapi.py)
-            return {
-                "title": "Bowerbird tile API",
-                "description": "Map tiles for every Bowerbird map. Documentation: /docs (OpenAPI 3.1: /openapi.json).",
-                "links": [
-                    {"rel": "self", "href": "/", "type": "application/json"},
-                    {"rel": "service-desc", "href": "/openapi.json",
-                     "type": "application/vnd.oai.openapi+json;version=3.1", "title": "API description"},
-                    {"rel": "service-doc", "href": "/docs", "type": "text/html", "title": "API documentation"},
-                    {"rel": "conformance", "href": "/conformance", "type": "application/json"},
-                    {"rel": "data", "href": "/collections", "type": "application/json", "title": "Collections"},
-                ],
-            }
         return {
             "title": "YCGS titiler",
             "links": {
@@ -186,6 +179,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
         allow_methods=["GET", "HEAD"],
+        expose_headers=EXPOSE_HEADERS if ogc else [],
     )
     app.add_middleware(EdgeMiddleware, secret=settings.origin_verify)
     # endregion middleware-order

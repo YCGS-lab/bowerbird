@@ -41,7 +41,13 @@ all viewer headers, cookies and query strings *except* `Host`, because API
 Gateway routes by its own hostname. This viewer-request function copies the
 viewer's `Host` into `X-YCGS-Host` first, and the app restores it
 ([EdgeMiddleware](./app#edgemiddleware)), so TileJSON URLs point at
-CloudFront.
+CloudFront. The router also fetches the tiles of joined maps through that
+host.
+
+It also turns an `Accept` header that names an image format into `f=…`, on
+`/map` and OGC tile paths only: the cache key has no `Accept`, so without
+this a GeoTIFF asked for by media type could come back as the cached PNG
+([Formats](./single-api#formats)).
 
 ## Cache policy {#cache-policy}
 
