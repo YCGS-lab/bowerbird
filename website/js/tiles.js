@@ -2,7 +2,9 @@
 // `services.api`, terraform/tiler): every product is a collection, every tile
 // a rendered image at
 //
-//   {api}/xyz/{collection}/{z}/{x}/{y}.png?datetime=…[&pixel_selection=…][&max_cloud_cover=…][&api_key=…]
+//   {api}/xyz/{collection}/{z}/{x}/{y}?datetime=…[&pixel_selection=…][&max_cloud_cover=…][&api_key=…]
+//
+// (no format: each tile comes as its provider or PMTiles have it, usually WebP, not converted to PNG)
 //
 // The API renders on the server (or redirects / proxies to the provider that
 // does), so the browser only draws images: one deck.gl TileLayer of
@@ -55,7 +57,7 @@ export function tileUrl(product, ctx) {
   const p = tileParams(product, ctx);
   if (!api || !p) return null;
   const q = p.toString();
-  return `${api}/xyz/${product.collection}/{z}/{x}/{y}.png${q ? `?${q}` : ""}`;
+  return `${api}/xyz/${product.collection}/{z}/{x}/{y}${q ? `?${q}` : ""}`;
 }
 // #endregion tile-url
 

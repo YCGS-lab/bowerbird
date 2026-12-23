@@ -8,7 +8,7 @@
 - prod: what Bowerbird 0.8 requests (`native` in tiler/src/ycgs_titiler/ogc/products.yaml): raw NPY from the
   tiler's presets through its CloudFront, NPY or PNG straight from Planetary Computer, float TIFF or JPEG-PNG
   from Esri, NPY from VEDA's titiler-cmr (NISAR); ERA5-Land (Zarr, not tiled) is left out.
-- dev: the single API, /xyz/{product}/{z}/{x}/{y}.png on the dev deployment's CloudFront (server rendered).
+- dev: the single API, /xyz/{product}/{z}/{x}/{y} on the dev deployment's CloudFront (server rendered).
 
 The session is ycgs-tiler's (ycgs_titiler.ogc.path): load at z8 over New Haven, four zoom-ins, six pans at
 z12, a zoom-out; each step's new tiles in parallel (8 at a time, as the website's TileLayers), steps one after
@@ -123,7 +123,7 @@ def prod_url_for(prod: P.Product, tiler: str, when: str | None):
 def dev_url_for(prod: P.Product, api: str, when: str | None):
     params = {"datetime": when} if when else {}
     q = f"?{_q(params)}" if params else ""
-    return lambda z, x, y: f"{api}/xyz/{prod.id}/{z}/{x}/{y}.png{q}"
+    return lambda z, x, y: f"{api}/xyz/{prod.id}/{z}/{x}/{y}{q}"
 
 
 async def fetch(client: httpx.AsyncClient, sem: asyncio.Semaphore, url: str, origin: str) -> dict:

@@ -33,6 +33,7 @@ class EdgeMiddleware:
                 scope = dict(scope)
                 scope["headers"] = [(k, v) for k, v in scope["headers"] if k != b"host"] + [(b"host", fwd)]
                 scope["scheme"] = "https"
+                scope["ycgs_host"] = fwd.decode("latin-1")  # our own CloudFront host: the secret vouches for it
         await self.app(scope, receive, send)
 
 

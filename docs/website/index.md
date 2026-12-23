@@ -76,7 +76,7 @@ sequenceDiagram
   alt cached
     C-->>D: compressed image
   else
-    C->>A: GET /xyz/{collection}/{z}/{x}/{y}.png?datetime=…
+    C->>A: GET /xyz/{collection}/{z}/{x}/{y}?datetime=…
     A->>P: render (or 302 to the provider)
     P-->>A: tile
     A-->>C: 200 PNG / 204 no data

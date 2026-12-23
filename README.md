@@ -8,13 +8,14 @@ in satellite, aerial and model data at different spatial resolutions:
 - **Bowerbird**, an interactive map viewer (`website/`): every dataset as map tiles, for any
   timestep, with comparison, a synchronized grid and animation.
 - **The Bowerbird API** (`tiler/`, titiler on AWS Lambda in three regions behind one
-  CloudFront distribution): one OGC API that serves every map the viewer shows as PNG tiles,
+  CloudFront distribution): one OGC API that serves every map the viewer shows as tiles, images
+  and GeoTIFFs (GDAL and QGIS open it directly),
   rendering NASA, NOAA and ECMWF data next to the data and passing through or redirecting to
   services that render for everyone.
 
 **Developer documentation:** <https://ycgs-lab.github.io/bowerbird/>
 (source in `docs/`; `just docs` serves it locally). Changes by version: [CHANGELOG.md](CHANGELOG.md)
-(current: 0.9.2).
+(current: 0.10.1).
 
 ## Layout
 

@@ -5,6 +5,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from ogc_fakes import Outside
 
 from ycgs_titiler.main import create_app
 from ycgs_titiler.ogc import products as P
@@ -49,8 +50,8 @@ def test_landsat_redirects_to_planetary_computer(client):
 
 
 def test_ogc_tiles_path_is_row_then_col(client):
-    a = client.get("/collections/3dep-hillshade/map/tiles/WebMercatorQuad/12/1531/1218").headers["location"]
-    b = client.get("/xyz/3dep-hillshade/12/1218/1531.png").headers["location"]
+    a = client.get("/collections/3dep-hillshade/map/tiles/WebMercatorQuad512/12/1531/1218").headers["location"]
+    b = client.get("/xyz/3dep-hillshade/12/1218/1531").headers["location"]
     assert a == b and "exportImage" in a and "Hillshade" in a
 
 
@@ -131,13 +132,16 @@ def test_outside_coverage_is_an_empty_tile(client):
     assert r.status_code == 204 and r.headers["x-ycgs-provider"] == "none"
 
 
-def test_maps(client):
+def test_maps(client, monkeypatch):
+    """In the tiler's own app too (local runs); test_ogc_maps.py has the details."""
+    outside = Outside()
+    monkeypatch.setattr(R, "_client", outside.client())
     r = client.get("/collections/3dep-elevation/map?bbox=-72.95,41.29,-72.9,41.33&width=800&height=600")
-    assert r.status_code == 302
-    q = parse_qs(urlparse(r.headers["location"]).query)
-    assert q["size"] == ["800,600"] and q["bboxSR"] == ["3857"]
-    assert client.get("/collections/landsat-truecolor/map?bbox=-73,41,-72,42").status_code == 501
-    assert client.get("/collections/3dep-elevation/map").status_code == 400
+    assert r.status_code == 200 and r.headers["content-bbox"] == "-72.95,41.29,-72.9,41.33"
+    q = parse_qs(urlparse(outside.log[-1]).query)
+    assert q["size"] == ["800,600"] and q["bboxSR"] == ["4326"] and q["format"] == ["png32"]
+    assert client.get("/collections/3dep-elevation/map").status_code == 200  # a default view
+    assert client.get("/collections/streetmap-osm/map?bbox=-73,41,-72,42").status_code == 501
 
 
 def test_periods():

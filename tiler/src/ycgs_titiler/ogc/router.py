@@ -2,10 +2,14 @@
 
     /collections                                    OGC API Common
     /collections/{id}                               ...with its deployment, providers, times
-    /collections/{id}/map?bbox&width&height         OGC API Maps
-    /collections/{id}/map/tiles[/WebMercatorQuad]   OGC API Tiles (tileset list / metadata)
-    /collections/{id}/map/tiles/WebMercatorQuad/{z}/{row}/{col}
-    /xyz/{id}/{z}/{x}/{y}.png                       XYZ (512-pixel tiles)
+    /collections/{id}/map?bbox&width&height&crs&f   OGC API Maps (mapquery.py: parameters; maps.py: images)
+    /collections/{id}/map/tiles[/{tms}]             OGC API Tiles (tileset list / metadata: metadata.py)
+    /collections/{id}/map/tiles/{tms}/{z}/{row}/{col}
+    /xyz/{id}/{z}/{x}/{y}[.png|.jpg|.webp|.tif]     XYZ (512-pixel tiles)
+
+{tms} is WebMercatorQuad512 (WebMercatorQuad for basemaps and Planet, whose tiles have 256 pixels).
+Without a format, tiles come as their provider made them; a format asked for (`f`, extension, `Accept`)
+is always the format sent.
 
     /collections/{id}/times?start&end               time steps of a tiler-rendered product
 
@@ -19,7 +23,7 @@ provider may fix it, e.g. basemaps always redirect), `pixel_selection`
 Tiles and maps are rendered server side, either by an outside service
 (Planetary Computer, Esri ImageServer, NASA GIBS) or by this tiler's presets
 in the same process. Outside tiles are a 302 to the provider (the browser
-fetches it there) or fetched and returned (proxy). Tiler-rendered products
+fetches it there) or fetched and returned (proxy); maps are always returned. Tiler-rendered products
 are only served by the deployment next to their data (YCGS_DEPLOYMENT): a
 request elsewhere gets 421 with the right deployment, so data is always read
 in its region and only rendered tiles travel.
@@ -28,6 +32,7 @@ in its region and only rendered tiles travel.
 from __future__ import annotations
 
 import functools
+import hashlib
 import json
 import logging
 import os
@@ -37,29 +42,32 @@ from urllib.parse import parse_qsl, urlencode
 
 import anyio
 import httpx
-from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .. import limits as L
 from .. import lookups
-from . import openapi
+from . import imaging as I
+from . import mapquery as Q
+from . import maps as M
 from . import products as P
+from .metadata import router, tms_id
+
+__all__ = ["OGCMiddleware", "router"]
 
 logger = logging.getLogger(__name__)
 
 TILE_RE = re.compile(
-    r"^/(?:xyz/(?P<xid>[\w-]+)/(?P<xz>\d+)/(?P<xx>\d+)/(?P<xy>\d+)\.(?P<xfmt>png|webp|jpg)"
-    r"|collections/(?P<tid>[\w-]+)/map/tiles/WebMercatorQuad/(?P<tz>\d+)/(?P<trow>\d+)/(?P<tcol>\d+))$"
+    r"^/(?:xyz/(?P<xid>[\w-]+)/(?P<xz>\d+)/(?P<xx>\d+)/(?P<xy>\d+)(?:\.(?P<xfmt>png|webp|jpe?g|tiff?))?"
+    r"|collections/(?P<tid>[\w-]+)/map/tiles/(?P<tms>\w+)/(?P<tz>\d+)/(?P<trow>\d+)/(?P<tcol>\d+))$"
 )
 MAP_RE = re.compile(r"^/collections/(?P<id>[\w-]+)/map$")
 TIMES_RE = re.compile(r"^/collections/(?P<id>[\w-]+)/times$")
 CACHE_OK = "public, max-age=86400, s-maxage=31536000"
 CACHE_EMPTY = "public, max-age=86400"
-FORMATS = {"png": "image/png", "webp": "image/webp", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
-
-router = APIRouter()
+CACHE_OPEN = "public, max-age=3600"  # an open time interval: its end moves
+EXPOSE_HEADERS = ["x-ycgs-provider", "x-ycgs-datetime", "content-crs", "content-bbox", "content-datetime",
+                  "content-profile", "content-disposition", "link", "etag"]
 
 
 def deployment() -> str | None:
@@ -124,8 +132,9 @@ def times_target(pid: str, query: dict[str, str]) -> P.Target:
 
 
 def resolve(pid: str, kind: str, z: int | None, x: int | None, y: int | None, query: dict[str, str], bbox=None,
-            width: int = P.TILE, height: int = P.TILE, fmt: str = "png") -> P.Target | None:
-    """What renders this tile or map; None when it is outside the product's coverage."""
+            width: int = P.TILE, height: int = P.TILE, fmt: str | None = "png", epsg: int = 3857) -> P.Target | None:
+    """What renders this tile or map; None when it is outside the product's coverage. `bbox` is x first, in
+    `epsg` (3857, or 4326: maps of the tiler and Esri only). `fmt` None: the provider's own choice."""
     p = P.get(pid)
     provider = query.get("provider") or p.default_provider
     if provider not in p.providers:
@@ -135,23 +144,23 @@ def resolve(pid: str, kind: str, z: int | None, x: int | None, y: int | None, qu
     cfg = P.variant(p, p.providers[provider], per)
     if kind == "tile":
         bbox = P.tile_bbox(z, x, y)
-    if not P.intersects(p, bbox):
+    if not P.intersects(p, bbox, epsg):
         return None
     if provider == "tiler":
         check_deployment(p)
-        where = f"{z}/{x}/{y}" if kind == "tile" else f"{','.join(f'{v:.3f}' for v in bbox)}/{width}x{height}"
-        return P.tiler_target(p, cfg, per, kind, where, fmt, opts)
+        where = f"{z}/{x}/{y}" if kind == "tile" else f"{P.coords(bbox, epsg)}/{width}x{height}"
+        return P.tiler_target(p, cfg, per, kind, where, fmt, opts, epsg)
     if provider == "xyz":
         if kind != "tile":
             raise P.ProductError(501, f"{pid}: maps are not available from a tile service; use tiles")
         return P.xyz_target(p, cfg, per, z, x, y, opts)
     if provider == "esri":
-        return P.esri_target(cfg, bbox, width, height, fmt)
+        return P.esri_target(cfg, bbox, width, height, fmt, epsg)
     if provider == "gibs":
         return P.gibs_target(cfg, per, bbox, width, height)
     if provider == "pc":
         if kind != "tile":
-            raise P.ProductError(501, f"{pid}: maps are not available from Planetary Computer; use tiles")
+            raise P.ProductError(500, f"{pid}: Planetary Computer has only tiles")  # maps.py joins them
         sid = pc_search(json.dumps(P.pc_search_body(cfg, per, opts), sort_keys=True))
         return P.pc_target(cfg, sid, z, x, y, fmt, opts)
     raise P.ProductError(500, f"unknown provider {provider}")
@@ -172,17 +181,16 @@ def check_tile_limits(pid: str, z: int, x: int, y: int, query: dict[str, str]) -
                            f"{p.max_zoom + lim.zoom_above}", status=404)
 
 
-def check_map_limits(pid: str, bbox3857, width: int, query: dict[str, str]) -> None:
+def check_map_limits(p: P.Product, req: Q.MapRequest, query: dict[str, str]) -> None:
     """A rendered product's map may be no coarser than its tiles a zoom below min_zoom: the cost of a
     render follows the area read, not the pixels returned (a whole-world NISAR map reads every granule)."""
-    p = P.get(pid)
     if not _renders_here(p, query):
         return
-    lim = L.limits()
-    coarsest = 2 * P.R / P.TILE / 2 ** max(p.min_zoom - lim.zoom_below, 0)  # metres per pixel
-    if (bbox3857[2] - bbox3857[0]) / width > coarsest * 1.0001:
-        raise L.LimitError(f"{pid}: zoom in; maps are served at {coarsest:.0f} m per pixel or finer "
-                           f"(this one: {(bbox3857[2] - bbox3857[0]) / width:.0f})")
+    coarsest = Q.coarsest(p)
+    across, down = req.resolution
+    if across > coarsest * 1.0001 or down > coarsest * 2:
+        raise L.LimitError(f"{p.id}: zoom in; maps are served at {coarsest:.0f} m per pixel or finer "
+                           f"(this one: {max(across, down):.0f})")
 
 
 def hybrid_applies(pid: str, query: dict[str, str]) -> bool:
@@ -219,6 +227,8 @@ def client() -> httpx.AsyncClient:
 
 
 async def _respond(send: Send, status: int, headers: dict[str, str], body: bytes = b"") -> None:
+    if status != 204:
+        headers = {**headers, "content-length": str(len(body))}
     await send({"type": "http.response.start", "status": status,
                 "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()]})
     await send({"type": "http.response.body", "body": body})
@@ -229,6 +239,62 @@ async def _error(send: Send, status: int, detail: str, retry_after: str | None =
     if retry_after:
         headers["retry-after"] = retry_after
     await _respond(send, status, headers, json.dumps({"detail": detail}).encode())
+
+
+# region formats
+FORMATS = {"png": "png", "jpg": "jpg", "jpeg": "jpg", "webp": "webp", "tif": "tif", "tiff": "tif",
+           "geotiff": "tif", "cog": "cog"}
+MEDIA = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/tiff": "tif"}
+
+
+def parse_format(value: str) -> str:
+    """`f`: a short name (png, jpg, webp, tif, cog) or a media type."""
+    v = value.strip().lower()
+    if v in FORMATS:
+        return FORMATS[v]
+    if fmt := MEDIA.get(v.split(";")[0].strip()):
+        return "cog" if fmt == "tif" and "cloud-optimized" in v else fmt
+    raise P.ProductError(400, "f must be one of png, jpg, webp, tif, cog")
+
+
+def negotiate(accept: str, accept_profile: str = "") -> str | None:
+    """The format an `Accept` header asks for by name, or None where anything will do (browsers, */*).
+    CloudFront does the same before its cache, which has no `Accept` (terraform/tiler/cloudfront.tf)."""
+    accept = accept.lower()
+    if not accept.strip() or any(t in accept for t in ("text/html", "image/avif", "image/apng")):
+        return None  # a browser, opening the address or drawing an <img>
+    best, any_q = (0.0, None), 0.0
+    for item in accept.split(","):
+        media, *params = (v.strip() for v in item.split(";"))
+        q = next((v[2:] for v in params if v.startswith("q=")), "1")
+        try:
+            weight = float(q)
+        except ValueError:
+            weight = 0.0
+        if media in ("*/*", "image/*"):
+            any_q = max(any_q, weight)
+        elif media in MEDIA and weight > best[0]:
+            fmt = MEDIA[media]
+            best = (weight, "cog" if fmt == "tif" and "cloud-optimized" in item + accept_profile.lower() else fmt)
+    if best[1] and best[0] >= any_q:
+        return best[1]
+    if any_q > 0:
+        return None
+    raise P.ProductError(406, "Accept: this resource is image/png, image/jpeg, image/webp or image/tiff")
+
+
+def content_headers(fmt: str, pid: str, body: bytes) -> dict[str, str]:
+    headers = {"content-type": I.MEDIA_TYPES[fmt], "vary": "Accept, Accept-Profile"}
+    if fmt in ("tif", "cog"):
+        # A stable identity, so readers may take a file in pieces; a name, for browsers that save it.
+        headers |= {"etag": f'"{hashlib.sha256(body).hexdigest()[:32]}"',
+                    "content-disposition": f'inline; filename="{pid}.tif"'}
+    if fmt == "cog":
+        headers |= {"content-profile": f"<{I.COG_PROFILE}>", "link": f'<{I.COG_PROFILE}>; rel="profile"'}
+    return headers
+
+
+# endregion formats
 
 
 class OGCMiddleware:
@@ -242,247 +308,236 @@ class OGCMiddleware:
         self.app, self.hybrid = app, hybrid
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-        path = scope["path"]
+        path = scope["path"] if scope["type"] == "http" else ""
         t, m, tt = TILE_RE.match(path), MAP_RE.match(path), TIMES_RE.match(path)
         if not (t or m or tt):
             await self.app(scope, receive, send)
             return
-        query = dict(parse_qsl(scope.get("query_string", b"").decode("latin-1"), keep_blank_values=True))
-        if tt:
-            try:
-                target = times_target(tt["id"], query)
-            except P.ProductError as e:
-                await _error(send, e.status, e.detail)
-                return
-            await self._tiler(scope, receive, send, target)
-            return
+        pairs = parse_qsl(scope.get("query_string", b"").decode("latin-1"), keep_blank_values=True)
+        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
         try:
-            if t:
-                pid = t["xid"] or t["tid"]
-                z = int(t["xz"] or t["tz"])
-                x = int(t["xx"] or t["tcol"])
-                y = int(t["xy"] or t["trow"])
-                fmt = t["xfmt"] or query.get("f", "png")
-                check_tile_limits(pid, z, x, y, query)
-                if self.hybrid is not None and hybrid_applies(pid, query):
-                    hit = await self.hybrid.tile(pid, z, x, y, query)
-                    if hit is not None:
-                        body, ctype = hit
-                        await _respond(send, 200, {"content-type": ctype, "cache-control": CACHE_OK,
-                                                   "x-ycgs-provider": "pmtiles"}, body)
-                        return
-                target = await anyio.to_thread.run_sync(lambda: resolve(pid, "tile", z, x, y, query, fmt=fmt))
+            if tt:
+                await self._tiler(scope, receive, send, times_target(tt["id"], dict(pairs)))
+            elif t:
+                await self._tile(scope, receive, send, t, pairs, headers)
             else:
-                pid, fmt = m["id"], query.get("f", "png")
-                bbox, width, height = self._map_args(query)
-                check_map_limits(pid, bbox, width, query)
-                target = await anyio.to_thread.run_sync(
-                    lambda: resolve(pid, "map", None, None, None, query, bbox=bbox, width=width, height=height, fmt=fmt))
-            if fmt not in FORMATS:
-                raise P.ProductError(400, f"f must be one of {', '.join(FORMATS)}")
-            mode = upstream_mode(query) if target is None or target.upstream is None else target.upstream
+                await self._map(scope, receive, send, m["id"], pairs, headers)
         except L.LimitError as e:
             if e.status == 404:  # outside a rendered product's zooms: as an empty tile, cacheable
                 await _respond(send, 404, {"content-type": "application/json", "cache-control": CACHE_EMPTY},
                                json.dumps({"detail": e.detail}).encode())
             else:
                 await _error(send, e.status, e.detail)
-            return
         except P.ProductError as e:
             await _error(send, e.status, e.detail)
-            return
+        except M.UpstreamError as e:
+            await _error(send, e.status, e.detail, retry_after=e.retry_after)
+        except I.ImageError as e:
+            await _error(send, 502, f"the provider's {e}")
         except httpx.HTTPError as e:
             await _error(send, 502, f"upstream search failed: {e}")
-            return
 
-        if target is None:  # outside coverage: an empty tile, cacheable
-            await _respond(send, 204, {"cache-control": CACHE_EMPTY, "x-ycgs-provider": "none"})
-            return
-        if target.path is not None:
-            await self._tiler(scope, receive, send, target)
-        elif mode == "redirect":
-            await _respond(send, 302, {"location": target.url, "cache-control": CACHE_OK,
-                                       "x-ycgs-provider": target.provider})
-        else:
-            await self._proxy(send, target)
+    # region request
+    @staticmethod
+    def _query(p: P.Product, pairs: list[tuple[str, str]], subset: dict) -> tuple[dict[str, str], bool]:
+        """The query with its time as one step or window (`datetime`, or `subset=time(...)`), and whether
+        that time was open-ended."""
+        query = {k: v for k, v in pairs if k != "subset"}
+        if when := Q.subset_datetime(subset):
+            if query.get("datetime"):
+                raise P.ProductError(400, "give the time once: datetime or subset=time(...)")
+            query["datetime"] = when
+        asked = query.pop("datetime", None)
+        if value := P.open_datetime(p, asked):
+            query["datetime"] = value
+        ends = [v.strip() for v in (asked or "").split("/")]
+        return query, len(ends) == 2 and any(v in ("", "..") for v in ends)
+
+    def _renderer(self, scope: Scope, receive: Receive, p: P.Product, query: dict[str, str]) -> M.Renderer:
+        async def find(kind: str, z=None, x=None, y=None, bbox=None, width=P.TILE, height=P.TILE, fmt=None,
+                       epsg=3857) -> P.Target | None:
+            return await anyio.to_thread.run_sync(
+                lambda: resolve(p.id, kind, z, x, y, query, bbox=bbox, width=width, height=height, fmt=fmt, epsg=epsg))
+
+        async def fetch(target: P.Target) -> M.Fetched:
+            if target.path is not None:
+                return await self._tiler_image(scope, receive, target)
+            return await M.fetch_url(client(), target)
+
+        async def prebuilt(z: int, x: int, y: int):
+            return await self.hybrid.tile(p.id, z, x, y, query)
+
+        static = prebuilt if self.hybrid is not None and hybrid_applies(p.id, query) else None
+        return M.Renderer(p, query, find, fetch, client(), static, scope.get("ycgs_host"))
+
+    # endregion request
+
+    # region map
+    async def _map(self, scope: Scope, receive: Receive, send: Send, pid: str, pairs, headers: dict) -> None:
+        p = P.get(pid)
+        Q.check_known(pairs, Q.MAP_PARAMS)
+        subset = Q.parse_subset([v for k, v in pairs if k == "subset"])
+        query, is_open = self._query(p, pairs, subset)
+        fmt = parse_format(query["f"]) if query.get("f") else (
+            negotiate(headers.get("accept", ""), headers.get("accept-profile", "")) or "png")
+        provider = query.get("provider") or p.default_provider
+        if provider == "xyz":
+            raise P.ProductError(501, f"{pid}: maps are not available from a tile service; use tiles")
+        if provider not in p.providers:
+            raise P.ProductError(400, f"{pid}: provider must be one of {', '.join(p.providers)}")
+        upstream_mode(query)  # checked, but maps are never a redirect
+        req, bg, tiff = Q.parse_map(p, query, subset), Q.parse_background(query), Q.parse_tiff(query, fmt)
+        check_map_limits(p, req, query)
+        per = P.period(p, query.get("datetime"))
+        if provider == "tiler":
+            check_deployment(p)
+        out = await self._renderer(scope, receive, p, query).map(req, fmt, bg, tiff)
+        await self._send_map(send, p, req, fmt, out, per, is_open)
 
     @staticmethod
-    def _map_args(query: dict[str, str]):
-        try:
-            bbox = [float(v) for v in query["bbox"].split(",")]
-            width, height = int(query.get("width", 1024)), int(query.get("height", 1024))
-        except (KeyError, ValueError):
-            raise P.ProductError(400, "map needs bbox=minx,miny,maxx,maxy (and width, height)") from None
-        if len(bbox) != 4:
-            raise P.ProductError(400, "bbox needs 4 numbers")
-        L.check_pixels(width, height)
-        crs = query.get("bbox-crs", "http://www.opengis.net/def/crs/OGC/1.3/CRS84")
-        if crs.endswith("3857"):
-            return tuple(bbox), width, height
-        if crs.endswith(("CRS84", "4326")):
-            w, s = P.lonlat_to_3857(bbox[0], bbox[1])
-            e, n = P.lonlat_to_3857(bbox[2], bbox[3])
-            return (w, s, e, n), width, height
-        raise P.ProductError(400, "bbox-crs must be CRS84 or EPSG:3857")
+    async def _send_map(send: Send, p: P.Product, req: Q.MapRequest, fmt: str, out: M.Rendered,
+                        per: P.Period | None, is_open: bool) -> None:
+        M.check_response_size(out.body, fmt)
+        cache = CACHE_OPEN if is_open else CACHE_EMPTY if out.empty else out.headers.get("cache-control", CACHE_OK)
+        headers = {**out.headers, **content_headers(fmt, p.id, out.body), "cache-control": cache,
+                   "content-crs": f"<{req.crs.uri}>", "content-bbox": req.content_bbox, "x-ycgs-provider": out.provider}
+        if when := P.content_datetime(p, per):
+            headers["content-datetime"] = when
+        await _respond(send, 200, headers, out.body)
+
+    # endregion map
+
+    # region tile
+    async def _tile(self, scope: Scope, receive: Receive, send: Send, t: re.Match, pairs, headers: dict) -> None:
+        pid, ogc = t["xid"] or t["tid"], t["tid"] is not None
+        z, x, y = int(t["xz"] or t["tz"]), int(t["xx"] or t["tcol"]), int(t["xy"] or t["trow"])
+        p, subset = P.get(pid), {}
+        if ogc:
+            if t["tms"] != tms_id(p):
+                raise P.ProductError(404, f"{pid} has no tiles in {t['tms']}; use /collections/{pid}/map/tiles/{tms_id(p)}")
+            Q.check_known(pairs, Q.TILE_PARAMS)
+            subset = Q.parse_subset([v for k, v in pairs if k == "subset"])
+            if any(k != "time" for k in subset):
+                raise P.ProductError(400, "subset: a tile's area is fixed; only time can be a subset")
+            query, is_open = self._query(p, pairs, subset)
+        else:
+            query, is_open = dict(pairs), False
+        asked = t["xfmt"] or query.get("f")
+        fmt = parse_format(asked) if asked else (
+            negotiate(headers.get("accept", ""), headers.get("accept-profile", "")) if ogc else None)
+        L.check_tile(z, x, y)  # before the bbox: an absurd z is a very large number
+        bbox, size = P.tile_bbox(z, x, y), (p.tile_size, p.tile_size)
+        bg, tiff = Q.Background(), Q.parse_tiff(query, fmt or "png")
+        if ogc:
+            bg, size = Q.parse_background(query), Q.tile_size(query, bbox, p.tile_size)
+        check_tile_limits(pid, z, x, y, query)
+
+        if (query.get("provider") or p.default_provider) == "xyz":
+            await self._redirect_only(send, p, z, x, y, query, fmt, plain=not bg.given and size[0] == p.tile_size,
+                                      ogc=ogc)
+            return
+        req = Q.MapRequest(Q.EPSG3857, bbox, *size)
+        renderer = self._renderer(scope, receive, p, query)
+        if size != (P.TILE, P.TILE):  # another size: a map of the tile's area
+            check_map_limits(p, req, query)
+            fmt = fmt or "png"
+            out = await renderer.map(req, fmt, bg, tiff)
+            await self._send_map(send, p, req, fmt, out, P.period(p, query.get("datetime")), is_open)
+            return
+
+        cache = CACHE_OPEN if is_open else CACHE_OK
+        found = await renderer.hybrid(z, x, y) if renderer.hybrid else None
+        if found is not None:
+            got = M.Fetched(found[0], found[1], "pmtiles")
+        else:
+            target = await renderer.resolve("tile", z=z, x=x, y=y, fmt=fmt)
+            as_is = P.direct(target.provider, fmt) and not bg.given if target else False
+            if target is None:
+                got = M.Fetched(None)  # outside coverage
+            elif as_is and target.path is not None:
+                await self._tiler(scope, receive, send, target)
+                return
+            elif as_is and (target.upstream or upstream_mode(query)) == "redirect":
+                await _respond(send, 302, {"location": target.url, "cache-control": cache,
+                                           "x-ycgs-provider": target.provider})
+                return
+            else:
+                got = await renderer.fetch(target)
+        if got.body is None and not bg.given:  # an empty tile, cacheable
+            await _respond(send, 204, {"cache-control": CACHE_EMPTY, "x-ycgs-provider": got.provider})
+            return
+        fmt = fmt or (I.sniff(got.body) if got.body and not bg.given else "png")
+        if fmt is None:  # an image, but none we know: as it came
+            await _respond(send, 200, {"content-type": got.content_type, "cache-control": cache,
+                                       "x-ycgs-provider": got.provider}, got.body)
+            return
+        # Bytes in the format asked for are passed on unread; a JPEG that a provider chose to send has no gaps.
+        if got.body is not None and I.sniff(got.body) == fmt and (fmt == "jpg" or not bg.given):
+            body = got.body
+        else:
+            part = M.Part((0, 0, *size), bbox)
+            body, _ = await anyio.to_thread.run_sync(lambda: M.compose(req, [part], [(got, None)], fmt, bg, tiff))
+        M.check_response_size(body, fmt)
+        await _respond(send, 200, {**got.headers, **content_headers(fmt, pid, body), "x-ycgs-provider": got.provider,
+                                   "cache-control": CACHE_EMPTY if got.body is None else cache}, body)
+
+    @staticmethod
+    async def _redirect_only(send: Send, p: P.Product, z: int, x: int, y: int, query: dict[str, str],
+                             fmt: str | None, plain: bool, ogc: bool) -> None:
+        """Basemaps and Planet: the browser fetches the tile where it is, so nothing here can change it."""
+        target = await anyio.to_thread.run_sync(lambda: resolve(p.id, "tile", z, x, y, query, fmt=None))
+        own = p.providers["xyz"].get("format", "png")
+        # /xyz/{id}/{z}/{x}/{y}.png was the only address of a basemap tile, whatever its format: it stays
+        if not plain or (fmt and fmt != own and (ogc or fmt != "png")):
+            raise P.ProductError(400, f"{p.id}: these tiles come from another service, only as {own} and as they are")
+        if target is None:
+            await _respond(send, 204, {"cache-control": CACHE_EMPTY, "x-ycgs-provider": "none"})
+            return
+        await _respond(send, 302, {"location": target.url, "cache-control": CACHE_OK, "x-ycgs-provider": target.provider})
+
+    # endregion tile
+
+    # region tiler
+    @staticmethod
+    def _tiler_scope(scope: Scope, target: P.Target) -> dict:
+        return {**scope, "path": target.path, "raw_path": target.path.encode(),
+                "query_string": urlencode(target.params).encode()}
 
     async def _tiler(self, scope: Scope, receive: Receive, send: Send, target: P.Target) -> None:
-        new_scope = dict(scope)
-        new_scope["path"] = target.path
-        new_scope["raw_path"] = target.path.encode()
-        new_scope["query_string"] = urlencode(target.params).encode()
-
+        """The tiler's own response, passed on as it comes."""
         async def send_wrapper(message: Message) -> None:
             if message["type"] == "http.response.start":
                 MutableHeaders(scope=message)["x-ycgs-provider"] = "tiler"
             await send(message)
 
-        await self.app(new_scope, receive, send_wrapper)
+        await self.app(self._tiler_scope(scope, target), receive, send_wrapper)
 
-    async def _proxy(self, send: Send, target: P.Target) -> None:
-        try:
-            r = await client().get(target.url)
-        except httpx.HTTPError as e:
-            await _error(send, 502, f"{target.provider}: {type(e).__name__}")
-            return
-        if target.provider == "pc" and r.status_code == 404 and b"No assets found" in r.content:
-            # Planetary Computer's mosaic has no scene under this tile: empty, as the tiler answers
-            await _respond(send, 204, {"cache-control": CACHE_EMPTY, "x-ycgs-provider": "pc"})
-            return
-        ctype = r.headers.get("content-type", "application/octet-stream")
-        if r.status_code == 200 and not ctype.startswith("image/"):
-            # Esri ImageServer and GIBS WMS report errors as HTTP 200 with a JSON or XML
-            # body: never pass one on as a tile (CloudFront would keep it for a year).
-            logger.warning("%s: 200 with %s instead of an image: %s", target.provider, ctype, r.content[:200])
-            await _error(send, 502, f"{target.provider}: the provider returned {ctype.split(';')[0]}, not an image")
-            return
-        if r.status_code == 429:  # the provider throttles us: our service is briefly unavailable, retry
-            logger.warning("%s: 429 Too Many Requests", target.provider)
-            await _error(send, 503, f"{target.provider}: the provider is throttling requests; retry shortly",
-                         retry_after=r.headers.get("retry-after", "60"))
-            return
-        ok = r.status_code == 200
-        headers = {
-            "content-type": ctype,
-            "cache-control": CACHE_OK if ok else "no-store",
-            "x-ycgs-provider": target.provider,
-        }
-        await _respond(send, r.status_code if r.status_code < 500 else 502, headers, r.content)
+    async def _tiler_image(self, scope: Scope, receive: Receive, target: P.Target) -> M.Fetched:
+        """An image of the tiler, to work on."""
+        start: dict = {}
+        chunks: list[bytes] = []
+
+        async def collect(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                start.update(message)
+            elif message["type"] == "http.response.body":
+                chunks.append(message.get("body", b""))
+
+        await self.app(self._tiler_scope(scope, target), receive, collect)
+        body, status = b"".join(chunks), start.get("status", 502)
+        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in start.get("headers", [])}
+        if status == 204:
+            return M.Fetched(None, provider="tiler")
+        if status != 200:
+            try:
+                detail = str(json.loads(body)["detail"])
+            except (ValueError, KeyError, TypeError):
+                detail = f"tiler: HTTP {status}"
+            raise M.UpstreamError(status, detail, headers.get("retry-after"))
+        keep = {k: v for k, v in headers.items() if k == "cache-control" or k.startswith("x-ycgs-")}
+        return M.Fetched(body, headers.get("content-type", "image/png"), "tiler", keep)
+
+    # endregion tiler
 
 
 # endregion middleware
-
-
-# region metadata
-def _links(base: str, pid: str) -> list[dict]:
-    return [
-        {"rel": "self", "href": f"{base}/collections/{pid}", "type": "application/json"},
-        {"rel": "http://www.opengis.net/def/rel/ogc/1.0/map", "href": f"{base}/collections/{pid}/map", "type": "image/png"},
-        {"rel": "http://www.opengis.net/def/rel/ogc/1.0/tilesets-map", "href": f"{base}/collections/{pid}/map/tiles",
-         "type": "application/json"},
-        {"rel": "item", "href": f"{base}/xyz/{pid}/{{z}}/{{x}}/{{y}}.png", "type": "image/png", "templated": True},
-    ]
-
-
-def _collection(base: str, p: P.Product) -> dict:
-    bbox = p.bounds or [-180, -85.0511287798, 180, 85.0511287798]
-    temporal = None
-    if p.time.get("step"):
-        temporal = {"interval": [[None, None]], "step": p.time["step"], "default": p.time.get("default")}
-    return {
-        "id": p.id,
-        "title": p.title,
-        "dataset": p.dataset,
-        "deployment": p.deployment,
-        "providers": list(p.providers),
-        "defaultProvider": p.default_provider,
-        "minZoom": p.min_zoom,
-        "maxZoom": p.max_zoom,
-        "tileSize": p.tile_size,
-        "extent": {"spatial": {"bbox": [bbox], "crs": "http://www.opengis.net/def/crs/OGC/1.3/CRS84"},
-                   "temporal": temporal},
-        "links": _links(base, p.id),
-    }
-
-
-def _base(request: Request) -> str:
-    return str(request.base_url).rstrip("/")
-
-
-@router.get("/openapi.json", include_in_schema=False)
-def openapi_json():
-    """The public API's description (OpenAPI 3.1, ogc/openapi.py); titiler's own is at /api."""
-    return JSONResponse(openapi.spec(), media_type="application/vnd.oai.openapi+json;version=3.1",
-                        headers={"cache-control": "public, max-age=300"})
-
-
-@router.get("/docs", include_in_schema=False)
-def docs():
-    """Its HTML view (Scalar): where CloudFront sends browsers that open the API's root."""
-    return HTMLResponse(openapi.docs_html(), headers={"cache-control": "public, max-age=300"})
-
-
-@router.get("/conformance", tags=["OGC API"])
-def conformance():
-    return {"conformsTo": [
-        "http://www.opengis.net/spec/ogcapi-common-1/1.0/conf/core",
-        "http://www.opengis.net/spec/ogcapi-common-2/1.0/conf/collections",
-        "http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/core",
-        "http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/scaling",
-        "http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/spatial-subsetting",
-        "http://www.opengis.net/spec/ogcapi-maps-1/1.0/conf/datetime",
-        "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/core",
-        "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/tileset",
-        "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/tilesets-list",
-        "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/geodata-tilesets",
-    ]}
-
-
-@router.get("/collections", tags=["OGC API"])
-def collections(request: Request):
-    base = _base(request)
-    return {
-        "collections": [_collection(base, p) for p in P.products().values()],
-        "links": [{"rel": "self", "href": f"{base}/collections", "type": "application/json"}],
-    }
-
-
-@router.get("/collections/{pid}", tags=["OGC API"])
-def collection(pid: str, request: Request):
-    return _collection(_base(request), P.get(pid))
-
-
-@router.get("/collections/{pid}/map/tiles", tags=["OGC API"])
-def tilesets(pid: str, request: Request):
-    P.get(pid)
-    base = _base(request)
-    return {"tilesets": [{
-        "title": f"{pid} (WebMercatorQuad, 512 px)",
-        "tileMatrixSetURI": "http://www.opengis.net/def/tilematrixset/OGC/1.0/WebMercatorQuad",
-        "crs": "http://www.opengis.net/def/crs/EPSG/0/3857",
-        "dataType": "map",
-        "links": [{"rel": "self", "href": f"{base}/collections/{pid}/map/tiles/WebMercatorQuad"}],
-    }]}
-
-
-@router.get("/collections/{pid}/map/tiles/WebMercatorQuad", tags=["OGC API"])
-def tileset(pid: str, request: Request):
-    p = P.get(pid)
-    base = _base(request)
-    return {
-        "title": p.title,
-        "dataType": "map",
-        "crs": "http://www.opengis.net/def/crs/EPSG/0/3857",
-        "tileMatrixSetURI": "http://www.opengis.net/def/tilematrixset/OGC/1.0/WebMercatorQuad",
-        "tileMatrixSetLimits": [{"tileMatrix": str(z)} for z in range(max(p.max_zoom, 0) + 1)],
-        "tileSize": p.tile_size,
-        "links": [{
-            "rel": "item", "type": "image/png", "templated": True,
-            "href": f"{base}/collections/{pid}/map/tiles/WebMercatorQuad/{{tileMatrix}}/{{tileRow}}/{{tileCol}}",
-        }],
-    }
-
-
-# endregion metadata

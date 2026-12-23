@@ -49,14 +49,35 @@ locals {
 # Pass the viewer's Host on (API Gateway needs its own Host header), so URLs
 # the app builds (TileJSON) point at CloudFront. With the OGC API, a browser
 # opening the root (Accept: text/html) is sent to the documentation (/docs);
-# other clients get the JSON landing page. Done here, before the cache, so
-# the cache key needs no Accept header.
+# other clients get the JSON landing page. A map or map tile asked for by
+# media type (Accept: image/tiff) gets the same request with f=tif. Done here,
+# before the cache, so the cache key needs no Accept header. The rules are
+# those of negotiate() in ogc/router.py (tests/test_ogc_maps.py compares them).
 resource "aws_cloudfront_function" "viewer_host" {
   name    = "${var.name}-viewer-host"
   runtime = "cloudfront-js-2.0"
-  comment = "Copy Host to X-YCGS-Host; browsers on / to /docs"
+  comment = "Copy Host to X-YCGS-Host; browsers on / to /docs; Accept to f= on maps"
   publish = true
   code    = <<-EOT
+    var MEDIA = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/tiff': 'tif' };
+    var MAP = /^\/collections\/[^\/]+\/map(\/tiles\/\w+\/\d+\/\d+\/\d+)?$/;
+    // The format an Accept header asks for by name, or null where anything will do.
+    function negotiate(accept, profile) {
+      if (/text\/html|image\/avif|image\/apng/.test(accept)) return null; // a browser
+      var best = 0, format = null, any = 0;
+      accept.split(',').forEach(function (item) {
+        var parts = item.split(';').map(function (v) { return v.trim(); });
+        var q = 1;
+        parts.slice(1).forEach(function (v) { if (v.indexOf('q=') === 0) q = parseFloat(v.slice(2)) || 0; });
+        if (parts[0] === '*/*' || parts[0] === 'image/*') any = Math.max(any, q);
+        else if (MEDIA[parts[0]] && q > best) {
+          best = q;
+          format = MEDIA[parts[0]];
+          if (format === 'tif' && (item + profile).indexOf('cloud-optimized') !== -1) format = 'cog';
+        }
+      });
+      return format && best >= any ? format : null;
+    }
     function handler(event) {
       var request = event.request;
       %{if var.ogc~}
@@ -64,6 +85,13 @@ resource "aws_cloudfront_function" "viewer_host" {
       if (request.uri === '/' && accept && accept.value.indexOf('text/html') !== -1) {
         return { statusCode: 302, statusDescription: 'Found',
                  headers: { location: { value: '/docs' }, 'cache-control': { value: 'max-age=300' } } };
+      }
+      var map = accept && !request.querystring.f && request.uri.match(MAP);
+      if (map) {
+        var profile = request.headers['accept-profile'];
+        var format = negotiate(accept.value.toLowerCase(), profile ? profile.value.toLowerCase() : '');
+        // PNG is a map's default already: one cache entry; a tile's is its provider's own format
+        if (format && (map[1] || format !== 'png')) request.querystring.f = { value: format };
       }
       %{endif~}
       request.headers['x-ycgs-host'] = { value: request.headers.host.value };
@@ -126,7 +154,8 @@ resource "aws_cloudfront_response_headers_policy" "public_cors" {
       items = ["*"]
     }
     access_control_expose_headers {
-      items = ["x-ycgs-provider", "x-ycgs-datetime"]
+      items = ["x-ycgs-provider", "x-ycgs-datetime", "content-crs", "content-bbox", "content-datetime",
+      "content-profile", "content-disposition", "link", "etag"]
     }
   }
 }
