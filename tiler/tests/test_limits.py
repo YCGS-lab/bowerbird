@@ -4,9 +4,11 @@ import datetime as dt
 
 import pytest
 from fastapi.testclient import TestClient
+from ogc_fakes import Outside
 
 from ycgs_titiler import limits as L
 from ycgs_titiler.main import create_app
+from ycgs_titiler.ogc import mapquery as Q
 from ycgs_titiler.ogc import products as P
 from ycgs_titiler.ogc import router as R
 from ycgs_titiler.presets import catalog
@@ -143,13 +145,14 @@ def test_ogc_datetimes():
 
 def test_ogc_maps(client, monkeypatch):
     monkeypatch.setenv("YCGS_DEPLOYMENT", "nasa")
+    monkeypatch.setattr(R, "_client", Outside().client())
     r = client.get("/collections/nisar-hh/map?bbox=-180,-80,180,80&width=2048&height=1024")
     assert r.status_code == 400 and "zoom in" in r.json()["detail"]
     r = client.get("/collections/3dep-hillshade/map?bbox=-73.05,41.25,-72.79,41.36&width=4096&height=1024")
-    assert r.status_code == 400 and "2048" in r.json()["detail"]
+    assert r.status_code == 413 and "2048" in r.json()["detail"]
     # Outside providers render the area themselves: no resolution limit
     r = client.get("/collections/3dep-hillshade/map?bbox=-100,30,-80,45&width=1024&height=1024")
-    assert r.status_code == 302
+    assert r.status_code == 200
 
 
 @pytest.mark.parametrize("pid", [pid for pid, p in P.products().items() if "tiler" in p.providers])
@@ -171,7 +174,7 @@ def test_dispatcher_rewrites_pass_the_tilers_limits(pid):
         L.check_raw(t.path, list(t.params))
     span = 2 * P.R / P.TILE / 2 ** max(p.min_zoom - lim.zoom_below, 0) * 1024
     bbox = (-span / 2, -span / 2, span / 2, span / 2)
-    R.check_map_limits(pid, bbox, 1024, query)
+    R.check_map_limits(p, Q.MapRequest(Q.EPSG3857, bbox, 1024, 1024), query)
     t = P.tiler_target(p, cfg, per, "map", f"{','.join(f'{v:.3f}' for v in bbox)}/1024x1024", "png", opts)
     L.check_raw(t.path, list(t.params))
 

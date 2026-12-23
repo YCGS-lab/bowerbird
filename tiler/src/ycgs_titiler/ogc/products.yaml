@@ -107,7 +107,7 @@ products:
     tile_size: 256
     bounds: null
     providers:
-      xyz: {url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", upstream: redirect}
+      xyz: {url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", format: jpg, upstream: redirect}
 
   streetmap-usgs-topo:
     dataset: streetmap
@@ -118,7 +118,7 @@ products:
     tile_size: 256
     bounds: null
     providers:
-      xyz: {url: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}", upstream: redirect}
+      xyz: {url: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}", format: jpg, upstream: redirect}
 
   # ---------------------------------------------------------------- Planet
   planet-truecolor:

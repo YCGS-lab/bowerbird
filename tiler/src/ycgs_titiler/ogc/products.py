@@ -175,6 +175,61 @@ def period(p: Product, value: str | None) -> Period | None:
         raise ProductError(400, f"bad datetime {value!r}: {e}") from None
 
 
+def open_datetime(p: Product, value: str | None) -> str | None:
+    """An OGC `datetime` value as one `period` takes: open intervals (`2024-01-01/..`), and intervals of
+    products that show one time step at a time.
+
+    Products with a `window`: an open side reaches as far as a window may (the present, for an open end).
+    Others: the default time step where the interval has it, else the interval's step nearest to it.
+    Dates with no data because they are out of range are a 404 (OGC API - Maps, /req/datetime)."""
+    step = p.time.get("step")
+    if step is None or not value:
+        return None if step is None else value
+    now = dt.datetime.now(UTC)
+    try:
+        if "/" not in value:
+            t = _parse(value)
+            if not L.parse_time(L.limits().earliest) <= t <= _add_step(_floor(now, step), step):
+                raise ProductError(404, f"{p.id}: no data for {value}")
+            return value
+        a, b = (None if v.strip() in ("", "..") else _parse(v) for v in value.split("/", 1))
+        if a and b and a > b:
+            raise ProductError(400, f"{p.id}: a datetime interval must start before it ends")
+        if a and a > _add_step(_floor(now, step), step) or b and b < L.parse_time(L.limits().earliest):
+            raise ProductError(404, f"{p.id}: no data for {value}")
+        if a and a == b:
+            return iso(a)
+        if p.window:
+            if a and b:
+                return value
+            longest = dt.timedelta(days=min(p.window["max_days"], L.limits().max_window_days))
+            b = b or _add_step(_floor(now, "day"), "day")
+            a = max(a, b - longest) if a else b - longest
+            return Period(a, b).key
+        if a and b and a == _floor(a, step) and b == _add_step(a, step):
+            return value
+        if p.time.get("default") is None:
+            raise ProductError(400, f"{p.id} takes one time step ({step}), not an interval")
+        t = _floor(_parse(p.time["default"]), step)
+        if b and t >= b:
+            t = _floor(b - dt.timedelta(microseconds=1), step)
+        if a and _add_step(t, step) <= a:
+            t = _floor(a, step)
+        return Period(t, _add_step(t, step)).key
+    except ValueError as e:
+        raise ProductError(400, f"bad datetime {value!r}: {e}") from None
+
+
+def content_datetime(p: Product, per: Period | None) -> str | None:
+    """The time a map shows, for `Content-Datetime`: a time step at its own precision, or start/end."""
+    if per is None:
+        return None
+    step = p.time["step"]
+    if per.end == _add_step(per.start, step) and per.start == _floor(per.start, step):
+        return per.start.strftime({"year": "%Y", "month": "%Y-%m", "day": "%Y-%m-%d"}.get(step, "%Y-%m-%dT%H:%M:%SZ"))
+    return per.key
+
+
 # endregion time
 
 
@@ -189,12 +244,18 @@ def lonlat_to_3857(lon: float, lat: float) -> tuple[float, float]:
     return lon * R / 180, math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)) * R / math.pi
 
 
-def intersects(p: Product, bbox3857: tuple[float, float, float, float]) -> bool:
+def intersects(p: Product, bbox: tuple[float, float, float, float], epsg: int = 3857) -> bool:
     if not p.bounds:
         return True
-    w, s = lonlat_to_3857(p.bounds[0], p.bounds[1])
-    e, n = lonlat_to_3857(p.bounds[2], p.bounds[3])
-    return not (bbox3857[2] <= w or bbox3857[0] >= e or bbox3857[3] <= s or bbox3857[1] >= n)
+    w, s, e, n = p.bounds
+    if epsg == 3857:
+        (w, s), (e, n) = lonlat_to_3857(w, s), lonlat_to_3857(e, n)
+    return not (bbox[2] <= w or bbox[0] >= e or bbox[3] <= s or bbox[1] >= n)
+
+
+def coords(bbox, epsg: int = 3857) -> str:
+    """minx,miny,maxx,maxy for a provider: to the millimeter, in meters or degrees."""
+    return ",".join(f"{v:.{3 if epsg == 3857 else 9}f}" for v in bbox)
 
 
 # endregion geometry
@@ -278,8 +339,18 @@ def _combine_all(params: dict, pixel_selection: str | None) -> None:
         params.update(exitwhenfull="false", skipcovered="false")
 
 
-def tiler_target(p: Product, cfg: dict, per: Period | None, kind: str, where: str, fmt: str,
-                 opts: Options = NO_OPTIONS) -> Target:
+# What each provider can send as asked, byte for byte (`fmt`: png, jpg, webp, tif, cog, or None for its own
+# choice). Any other format is made here from PNG (ogc/imaging.py), so nothing is compressed twice. JPEG
+# has no transparency, and providers fill gaps with black: only ArcGIS can tell (`jpgpng`: JPEG if the
+# image has no gaps, else PNG).
+def direct(provider: str, fmt: str | None) -> bool:
+    return fmt is None or fmt in {"tiler": ("png", "webp"), "pc": ("png", "webp"), "esri": ("png",),
+                                  "gibs": ("png",)}.get(provider, ())
+
+
+def tiler_target(p: Product, cfg: dict, per: Period | None, kind: str, where: str, fmt: str | None,
+                 opts: Options = NO_OPTIONS, epsg: int = 3857) -> Target:
+    ext = fmt if fmt in ("png", "webp") else "png"
     base = f"/datasets/{cfg['preset']}/{cfg['render']}"
     params: dict[str, Any] = dict(cfg.get("params") or {})
     if opts.pixel_selection and cfg.get("pixel_selection"):
@@ -289,23 +360,24 @@ def tiler_target(p: Product, cfg: dict, per: Period | None, kind: str, where: st
         params["datetime"] = t
     if kind == "tile":
         params["tilesize"] = str(TILE)
-        path = f"{base}/tiles/WebMercatorQuad/{where}.{fmt}"
+        path = f"{base}/tiles/WebMercatorQuad/{where}.{ext}"
     else:  # map: where = "minx,miny,maxx,maxy/WxH"
-        params.update(coord_crs="EPSG:3857", dst_crs="EPSG:3857")
-        path = f"{base}/bbox/{where}.{fmt}"
+        params.update(coord_crs=f"EPSG:{epsg}", dst_crs=f"EPSG:{epsg}")
+        path = f"{base}/bbox/{where}.{ext}"
     return Target("tiler", path=path, params=tuple(_qs(params)))
 
 
-def esri_target(cfg: dict, bbox, width: int, height: int, fmt: str) -> Target:
+def esri_target(cfg: dict, bbox, width: int, height: int, fmt: str | None, epsg: int = 3857) -> Target:
     params: dict[str, Any] = {
-        "bbox": ",".join(f"{v:.3f}" for v in bbox),
-        "bboxSR": "3857",
-        "imageSR": "3857",
+        "bbox": coords(bbox, epsg),
+        "bboxSR": str(epsg),
+        "imageSR": str(epsg),
         "size": f"{width},{height}",
         # Without this, ArcGIS widens a bbox whose shape is not the image's, without saying so:
         # the image then covers another area than the one asked for. (WMS and the tiler stretch.)
         "adjustAspectRatio": "false",
-        "format": cfg.get("format", fmt),
+        # `format` in products.yaml is the service's own choice, for the website's tiles
+        "format": cfg.get("format", "png") if fmt is None else "jpgpng" if fmt == "jpg" else "png32",
         "f": "image",
     }
     if rule := cfg.get("rendering_rule"):
@@ -324,7 +396,7 @@ def gibs_target(cfg: dict, per: Period | None, bbox, width: int, height: int) ->
         "FORMAT": "image/png",
         "TRANSPARENT": "TRUE",
         "CRS": "EPSG:3857",
-        "BBOX": ",".join(f"{v:.3f}" for v in bbox),
+        "BBOX": coords(bbox),
         "WIDTH": str(width),
         "HEIGHT": str(height),
     }
@@ -348,7 +420,9 @@ def pc_search_body(cfg: dict, per: Period | None, opts: Options = NO_OPTIONS) ->
     return body
 
 
-def pc_target(cfg: dict, search_id: str, z: int, x: int, y: int, fmt: str, opts: Options = NO_OPTIONS) -> Target:
+def pc_target(cfg: dict, search_id: str, z: int, x: int, y: int, fmt: str | None,
+              opts: Options = NO_OPTIONS) -> Target:
+    ext = fmt if fmt in ("png", "webp") else "png"
     params: dict[str, Any] = {"assets": cfg["assets"], "collection": cfg["collection"], "pixel_selection": "first"}
     if cfg.get("nodata") is not None:
         params["nodata"] = cfg["nodata"]
@@ -356,7 +430,7 @@ def pc_target(cfg: dict, search_id: str, z: int, x: int, y: int, fmt: str, opts:
     if opts.pixel_selection:
         params["pixel_selection"] = opts.pixel_selection
         _combine_all(params, opts.pixel_selection)
-    url = f"{catalog()['pc_api']}/mosaic/{search_id}/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.{fmt}?{urlencode(_qs(params))}"
+    url = f"{catalog()['pc_api']}/mosaic/{search_id}/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.{ext}?{urlencode(_qs(params))}"
     return Target("pc", url=url)
 
 

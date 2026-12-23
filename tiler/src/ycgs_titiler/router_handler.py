@@ -94,6 +94,9 @@ async def invoke_tiler(scope: Scope, receive: Receive, send: Send) -> None:
         logger.warning("tiler invoke failed", exc_info=True)
         await R._error(send, 502, f"tiler: {type(e).__name__}")
         return
+    if r.get("FunctionError") and out.get("errorType") == "Function.ResponseSizeTooLarge":
+        await R._error(send, 413, "the image is larger than this service can send (6 MB); ask for a smaller one")
+        return
     if r.get("FunctionError"):
         await R._error(send, 502, f"tiler: {out.get('errorType', 'error')}")
         return
@@ -130,7 +133,7 @@ def create_app() -> FastAPI:
     app.add_middleware(R.OGCMiddleware, hybrid=hybrid)
     origins = os.environ.get("YCGS_CORS_ORIGINS", "*")
     app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in origins.split(",")],
-                       allow_methods=["GET", "HEAD"], expose_headers=["x-ycgs-provider", "x-ycgs-datetime"])
+                       allow_methods=["GET", "HEAD"], expose_headers=R.EXPOSE_HEADERS)
     app.add_middleware(EdgeMiddleware, secret=os.environ.get("YCGS_ORIGIN_VERIFY") or None)
     return app
 

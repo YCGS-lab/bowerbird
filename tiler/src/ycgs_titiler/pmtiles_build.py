@@ -231,7 +231,7 @@ class DispatcherRenderer:
                                         timeout=120)
 
     async def render(self, z: int, x: int, y: int) -> bytes | None:
-        r = await self.client.get(f"/xyz/{self.p.id}/{z}/{x}/{y}.png", params=self.query)
+        r = await self.client.get(f"/xyz/{self.p.id}/{z}/{x}/{y}", params=self.query)
         if r.status_code == 204:
             return None
         if r.status_code != 200:

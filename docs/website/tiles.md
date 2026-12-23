@@ -6,7 +6,7 @@ product names a **collection** of that API, and every tile is a rendered
 image:
 
 ```
-{api}/xyz/{collection}/{z}/{x}/{y}.png?datetime=…[&pixel_selection=…][&max_cloud_cover=…][&api_key=…]
+{api}/xyz/{collection}/{z}/{x}/{y}?datetime=…[&pixel_selection=…][&max_cloud_cover=…][&api_key=…]
 ```
 
 The API renders on the server, or redirects or proxies to a provider that
