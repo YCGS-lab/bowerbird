@@ -13,8 +13,6 @@
   website says so under NAIP.
 - Upgrading: nothing to purge or rebuild. Default maps and tiles are the same images as before.
 
-## 0.10.2 (unreleased)
-||||||| 335177a
 ## 0.10.2 (2026-12-23)
 
 - **CMR searches of tiles whose bounds round outwards** (about 40% of the world's tiles at
