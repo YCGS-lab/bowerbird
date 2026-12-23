@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.1 (unreleased)
+
+- **Tiles near the antimeridian** (`viirs-lst` and the other collections found through CMR) no
+  longer fail with a 500 (`TopologyException: side location conflict`). A granule's footprint
+  crossing longitude 180 was read as a plain lon/lat polygon: often self-intersecting, and
+  spanning the rest of the world, so that other tiles could also stop looking for granules too
+  early and have holes. Footprints are now cut at the antimeridian; those around a pole, or
+  still crossing themselves, never count as covering a tile. Upgrading: granule lists already
+  in the lookup cache are corrected by the weekly prune job; tiles with holes already in
+  CloudFront need a purge (`/xyz/viirs-lst/*`, `/collections/viirs-lst/*`).
+
 ## 0.10.0 (2026-12-23)
 
 The API now does what its `/conformance` says, sends the format asked for, and opens in GDAL

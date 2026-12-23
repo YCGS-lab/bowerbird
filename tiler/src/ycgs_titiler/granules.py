@@ -21,6 +21,11 @@ A dataset may read several collections, in order of preference
 (`collection_concept_id: A,B`, e.g. NISAR GCOV V1, then provisional): one CMR
 search covers them all (CMR takes the key repeated), and when collections
 hold the same acquisition the preferred one's granule is kept (`prefer`).
+
+Coverage is checked here (`until_covered`), not by titiler-cmr, which reads
+footprints as plain lon/lat polygons: one crossing the antimeridian then spans
+the rest of the world (covering tiles it has no data for), and is often
+self-intersecting, which fails the union. `footprint` reads them as CMR does.
 """
 
 from __future__ import annotations
@@ -28,6 +33,8 @@ from __future__ import annotations
 import datetime as dt
 import os
 import re
+import sys
+from collections.abc import Iterable
 from typing import Any
 
 import shapely
@@ -54,6 +61,7 @@ INTERSECT_SLACK = 1e-3
 DEFAULT_LIMIT = 100
 KIND = "cmr-granules"
 MAX_LAT = 85.0511287798066
+WORLD = shapely.box(-180, -90, 180, 90)
 
 
 # region collections
@@ -148,7 +156,105 @@ def parent_tile(bounds: tuple[float, float, float, float], zoom: int = CACHE_ZOO
 # endregion parent-tile
 
 
+# region footprint
+def _wrap(shape: shapely.Geometry) -> shapely.Geometry:
+    """`shape`, whose longitudes may run past +-180, cut at the antimeridian into [-180, 180]."""
+    if -180 <= shape.bounds[0] and shape.bounds[2] <= 180:
+        return shape
+    turns = [shapely.transform(shape, lambda xy, d=d: xy + [d, 0]) for d in (-360, 0, 360)]
+    return shapely.union_all([t.intersection(WORLD) for t in turns])
+
+
+def _ring(points: list[tuple[float, float]]) -> tuple[shapely.Geometry, bool]:
+    """(the area inside a CMR polygon's boundary, whether it may count as covered).
+
+    The boundary's edges are the short way around the globe, so a longitude jump of
+    more than 180 degrees is an antimeridian crossing. An area around a pole, or one
+    whose boundary crosses itself, is only approximate: it doesn't count as covered.
+    """
+    if points[0] != points[-1]:
+        points = [*points, points[0]]
+    ring = [points[0]]
+    for lon, lat in points[1:]:
+        ring.append((lon - 360 * round((lon - ring[-1][0]) / 360), lat))
+    exact = True
+    if abs(ring[-1][0] - ring[0][0]) > 180:  # once around the globe: close it over the pole
+        pole = 90.0 if sum(lat for _, lat in ring) > 0 else -90.0
+        ring += [(ring[-1][0], pole), (ring[0][0], pole)]
+        exact = False
+    shape: shapely.Geometry = shapely.Polygon(ring)
+    if not shape.is_valid:
+        shape, exact = shapely.make_valid(shape), False
+    return _wrap(shape), exact
+
+
+def footprint(g: Granule) -> tuple[shapely.Geometry | None, shapely.Geometry | None]:
+    """(the granule's footprint, the part of it that may count as covered), in lon/lat
+    within [-180, 180]; None: unknown. Both are valid geometries."""
+    domain = g.spatial_extent and g.spatial_extent.horizontal_spatial_domain
+    geom = domain.geometry if domain else None
+    parts: list[tuple[shapely.Geometry, bool]] = []
+    if geom and geom.g_polygons:
+        parts = [_ring([(p.longitude, p.latitude) for p in poly.boundary.points]) for poly in geom.g_polygons]
+    elif geom and geom.bounding_rectangles:
+        for r in geom.bounding_rectangles:
+            east = r.east + 360 if r.east < r.west else r.east
+            parts.append((_wrap(shapely.box(r.west, r.south, east, r.north)), True))
+    if not parts:
+        return None, None
+    covers = [shape for shape, exact in parts if exact]
+    return shapely.union_all([shape for shape, _ in parts]), shapely.union_all(covers) if covers else None
+
+
+# endregion footprint
+
+
+# region until-covered
+def until_covered(
+    granules: Iterable[Granule],
+    shape: shapely.Geometry,
+    tolerance: float,
+    limit: int,
+    skipcovered: bool,
+    stop_when_covered: bool = True,
+    within: shapely.Geometry | None = None,
+) -> tuple[list[Granule], bool]:
+    """The first of `granules` (read lazily) until they cover `shape`, and whether the
+    list ended for a reason of its own (covered or at `limit`). `skipcovered` leaves out
+    repeated footprints, `within` those that don't intersect it."""
+    # Footprints are cut at +-180, so the tolerance can't reach past it.
+    check = shape.buffer(tolerance).intersection(WORLD) if tolerance else shape
+    covered: shapely.Geometry = shapely.GeometryCollection()
+    seen: list[shapely.Geometry] = []
+    out: list[Granule] = []
+    for g in granules:
+        area, covers = footprint(g)
+        if area is not None:
+            if within is not None and not area.intersects(within):
+                continue
+            if skipcovered:
+                if any(area.equals(s) for s in seen):
+                    continue
+                seen.append(area)
+        out.append(g)
+        if len(out) >= limit:
+            return out, True
+        if stop_when_covered and covers is not None:
+            covered = covered.union(covers)
+            if check.covered_by(covered):
+                return out, True
+    return out, False
+
+
+# endregion until-covered
+
+
 # region search-parent
+def search_cmr(search: GranuleSearch, client: Client, geometry: Geometry, page_size: int = 20) -> Iterable[Granule]:
+    """Every granule of a search over `geometry`, in CMR order, a page at a time as they are read."""
+    return get_granules(search_params=search, client=client, geometry=geometry, page_size=page_size, limit=sys.maxsize)
+
+
 def search_parent(query: dict, client: Client | None = None) -> dict:
     """Granules of a search over a parent tile, in CMR order, until the tile is covered."""
     tile = Tile(*query["tile"])
@@ -160,16 +266,13 @@ def search_parent(query: dict, client: Client | None = None) -> dict:
     own = client is None
     client = client or Client(base_url=CMR_GRANULE_SEARCH_API, timeout=30)
     try:
-        granules = list(
-            get_granules(
-                search_params=search,
-                client=client,
-                geometry=geometry,
-                page_size=PAGE_SIZE,
-                limit=limit,
-                exitwhenfull=not full,
-                coverage_tolerance=query["tolerance"],
-            )
+        granules, _ = until_covered(
+            search_cmr(search, client, geometry, PAGE_SIZE),
+            shapely.geometry.shape(geometry.model_dump()),
+            query["tolerance"],
+            limit,
+            skipcovered=False,
+            stop_when_covered=not full,
         )
     finally:
         if own:
@@ -214,26 +317,7 @@ def select(
     whether the list ended for a reason of its own (covered or at `limit`).
     `stop_when_covered=False`: every intersecting granule (exitwhenfull=false)."""
     probe = shape.buffer(INTERSECT_SLACK)
-    check = shape.buffer(tolerance) if tolerance else shape
-    covered: shapely.Geometry = shapely.GeometryCollection()
-    seen: list[shapely.Geometry] = []
-    out = []
-    for g in granules:
-        gs = shapely.geometry.shape(g.geometry) if g.geometry else None
-        if gs is not None and not gs.intersects(probe):
-            continue
-        if skipcovered and gs is not None:
-            if any(gs.equals(s) for s in seen):
-                continue
-            seen.append(gs)
-        out.append(g)
-        if len(out) >= limit:
-            return out, True
-        if stop_when_covered and gs is not None:
-            covered = covered.union(gs)
-            if check.covered_by(covered):
-                return out, True
-    return out, False
+    return until_covered(granules, shape, tolerance, limit, skipcovered, stop_when_covered, within=probe)
 
 
 # endregion select
@@ -260,14 +344,19 @@ class CachedCMRBackend(CMRBackend):
         order = concept_ids(self.input.collection_concept_id)
 
         def direct() -> list[Granule]:
-            found = super(CachedCMRBackend, self).get_assets(
-                geometry, exitwhenfull, coverage_tolerance, items_limit, skipcovered, **kwargs
+            found, _ = until_covered(
+                search_cmr(self.input, self.client, geometry),
+                shape,
+                coverage_tolerance,
+                items_limit or DEFAULT_LIMIT,
+                bool(skipcovered),
+                stop_when_covered=exitwhenfull,
             )
             return prefer(found, order)
 
+        shape = shapely.geometry.shape(geometry.model_dump())
         if lookups.store() is None:
             return direct()
-        shape = shapely.geometry.shape(geometry.model_dump())
         tile = parent_tile(shape.bounds)
         query = {
             "search": self.input.model_dump(mode="json", exclude_none=True),

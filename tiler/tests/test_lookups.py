@@ -142,12 +142,13 @@ def test_cached_backend_searches_once_per_parent_tile(store, monkeypatch):
 def test_cached_backend_falls_back_when_list_is_truncated(store, monkeypatch):
     calls = []
 
-    def fake_get_granules(search_params, client, geometry=None, limit=100, **kw):
-        calls.append(limit)
-        yield from [granule(f"g{i}", 10, 10, 11, 11) for i in range(min(limit, granules.SEARCH_LIMIT))]
+    def fake_get_granules(search_params, client, geometry=None, **kw):
+        calls.append(0)
+        for i in range(granules.SEARCH_LIMIT + 50):
+            calls[-1] += 1  # granules read by this search
+            yield granule(f"g{i}", 10, 10, 11, 11)
 
     monkeypatch.setattr(granules, "get_granules", fake_get_granules)
-    monkeypatch.setattr("titiler.cmr.backend.get_granules", fake_get_granules)
     backend = granules.CachedCMRBackend(GranuleSearch(collection_concept_id="C1-TEST"), client=None, reader=None)
     geom = Polygon.from_bounds(*WEB_MERCATOR_TMS.bounds(Tile(1210, 1534, 12)))
     backend.get_assets(geom)
