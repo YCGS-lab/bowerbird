@@ -408,7 +408,7 @@ covers the routes, environment and router (run `single_api`).
 ## Measurements
 
 The dev deployment (ycgs-aws-infra
-`stacks/newhaven-satellite-viewer-dev-20261202`) against Prod (0.8.2):
+`stacks/bowerbird-dev`) against Prod (0.8.2):
 [Benchmarks: 2026-12-02](/benchmarks/2026-12-02) (New Haven, mostly
 PMTiles) and [Benchmarks: 2026-12-16](/benchmarks/2026-12-16) (random places
 outside the PMTiles areas).
