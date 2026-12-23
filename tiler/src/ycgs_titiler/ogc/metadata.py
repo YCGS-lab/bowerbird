@@ -162,7 +162,7 @@ def _collection(base: str, p: P.Product) -> dict:
     out = {
         "id": p.id,
         "title": p.title,
-        "description": f"{p.title}: a rendered map ({p.dataset}).",
+        "description": f"{p.title}: a rendered map ({p.dataset}). {p.position}".strip(),
         "dataset": p.dataset,
         "deployment": p.deployment,
         "providers": list(p.providers),
@@ -172,7 +172,7 @@ def _collection(base: str, p: P.Product) -> dict:
         "tileSize": p.tile_size,
         "extent": {"spatial": {"bbox": [list(p.bounds or [-180, -85.0511287798, 180, 85.0511287798])],
                                "crs": Q.CRS84.uri}},
-        "crs": [c.uri for c in (Q.CRSS if has_maps(p) else (Q.EPSG3857,))],
+        "crs": [c.uri for c in (Q.crss(p) if has_maps(p) else (Q.EPSG3857,))],
         # The finest detail there is, and the coarsest shown: GDAL sizes its raster by the first
         "minScaleDenominator": _scale(p.max_zoom, p.tile_size),
         "scaleDenominator": _scale(p.max_zoom, p.tile_size),

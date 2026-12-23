@@ -134,7 +134,7 @@ def times_target(pid: str, query: dict[str, str]) -> P.Target:
 def resolve(pid: str, kind: str, z: int | None, x: int | None, y: int | None, query: dict[str, str], bbox=None,
             width: int = P.TILE, height: int = P.TILE, fmt: str | None = "png", epsg: int = 3857) -> P.Target | None:
     """What renders this tile or map; None when it is outside the product's coverage. `bbox` is x first, in
-    `epsg` (3857, or 4326: maps of the tiler and Esri only). `fmt` None: the provider's own choice."""
+    `epsg` (3857; maps of the tiler also 4326, of Esri any of the product's). `fmt` None: the provider's own choice."""
     p = P.get(pid)
     provider = query.get("provider") or p.default_provider
     if provider not in p.providers:
@@ -368,7 +368,10 @@ class OGCMiddleware:
             return await self.hybrid.tile(p.id, z, x, y, query)
 
         static = prebuilt if self.hybrid is not None and hybrid_applies(p.id, query) else None
-        return M.Renderer(p, query, find, fetch, client(), static, scope.get("ycgs_host"))
+        cfg = p.providers.get("pc")
+        originals = M.Originals(lambda lonlat: P.pc_items_body(cfg, P.period(p, query.get("datetime")), lonlat),
+                                functools.partial(P.pc_originals, p, cfg)) if cfg else None
+        return M.Renderer(p, query, find, fetch, client(), static, scope.get("ycgs_host"), originals)
 
     # endregion request
 

@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 import numpy as np
+import pyproj
 from PIL import Image
 
 R = 20037508.342789244
@@ -37,7 +38,10 @@ def centers(bbox, width: int, height: int, epsg: int):
     y = n - (np.arange(height) + 0.5) * (n - s) / height
     if epsg == 3857:
         x, y = x / R * 180, lat_of(y)
-    return np.meshgrid(x, y)
+    x, y = np.meshgrid(x, y)
+    if epsg not in (3857, 4326, 6318):  # the CRS's own datum: no shift
+        x, y = pyproj.Transformer.from_crs(epsg, pyproj.CRS.from_epsg(epsg).geodetic_crs, always_xy=True).transform(x, y)
+    return x, y
 
 
 def picture(bbox, width: int, height: int, epsg: int, gap=None) -> Image.Image:
@@ -84,6 +88,7 @@ class Outside:
     def __init__(self):
         self.log: list[str] = []
         self.gap = None
+        self.images: list[dict] = []  # Planetary Computer's original images: id, epsg, bbox, date
         self.fail = lambda url: None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -102,6 +107,28 @@ class Outside:
             assert q["CRS"] == "EPSG:3857"
             im = picture([float(v) for v in q["BBOX"].split(",")], int(q["WIDTH"]), int(q["HEIGHT"]), 3857, self.gap)
             body, ctype = encoded(im, "png")
+        elif u.path.endswith("/stac/v1/search"):
+            w, s, e, n = json.loads(request.content)["bbox"]
+            found = []
+            for i in self.images:
+                lon, lat = centers(i["bbox"], 2, 2, i["epsg"])
+                if lon.min() - 0.05 < e and lon.max() + 0.05 > w and lat.min() - 0.05 < n and lat.max() + 0.05 > s:
+                    code = {"proj:code": f"EPSG:{i['epsg']}"} if i.get("code") else {"proj:epsg": i["epsg"]}
+                    found.append({"id": i["id"], "properties": {"datetime": i["date"] + "T16:00:00Z", "proj:bbox": i["bbox"], **code}})
+            return httpx.Response(200, json={"features": found})
+        elif "/item/bbox/" in u.path:
+            box, size = u.path.rsplit(".", 1)[0].split("/item/bbox/")[1].split("/")
+            image = next(i for i in self.images if i["id"] == q["item"])
+            assert q["coord_crs"] == q["dst_crs"] == f"EPSG:{image['epsg']}"  # never resampled to another CRS
+            box, (w, h) = [float(v) for v in box.split(",")], map(int, size.split("x"))
+            im = picture(box, w, h, image["epsg"], self.gap)
+            x0, y0, x1, y1 = image["bbox"]
+            x = box[0] + (np.arange(w) + 0.5) * (box[2] - box[0]) / w
+            y = box[3] - (np.arange(h) + 0.5) * (box[3] - box[1]) / h
+            px = np.asarray(im).copy()
+            px[(y < y0) | (y > y1)] = 0
+            px[:, (x < x0) | (x > x1)] = 0
+            body, ctype = encoded(Image.fromarray(px, "RGBA"), "png")
         elif "/tiles/WebMercatorQuad/" in u.path or "/xyz/" in u.path:
             z, x, y = u.path.split("@")[0].split("/")[-3:]
             body, ctype = encoded(self.tile(int(z), int(x), int(y)), u.path.rsplit(".", 1)[1] if "@" in u.path else "webp")

@@ -23,6 +23,10 @@ from common import web
 DATASET = "naip"
 SOURCE = "USDA FSA National Agriculture Imagery Program (NAIP), via Microsoft Planetary Computer"
 NATIVE = "0.3-1 m, by year and state"
+SUBTITLE = (
+    "Leaf-on aerial imagery, 4-band; 8-bit values shown as is. Positions are NAD83: about 1\u00a0m from the "
+    "Connecticut orthoimagery, lidar and 3DEP layers here."
+)
 
 
 def main():
@@ -40,7 +44,7 @@ def main():
     products = {
         "truecolor": web.product(
             title="NAIP, true color",
-            subtitle="Leaf-on aerial imagery, 4-band; 8-bit values shown as is",
+            subtitle=SUBTITLE,
             native=NATIVE,
             source=SOURCE,
             landmark_color="yellow",
@@ -48,7 +52,7 @@ def main():
         ),
         "cir": web.product(
             title="NAIP, color infrared (NIR, red, green)",
-            subtitle="Leaf-on aerial imagery, 4-band; 8-bit values shown as is",
+            subtitle=SUBTITLE,
             native=NATIVE,
             source=SOURCE,
             layers=[web.layer("cir", web.identity())],

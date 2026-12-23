@@ -5,7 +5,8 @@ A map of any provider goes through the same steps (`Renderer.map`):
 1. The area is split where the globe ends (the antimeridian, the poles), into parts of whole pixels.
 2. Each part is asked of its provider in the map's CRS where the provider can (tiler, Esri). GIBS and
    Planetary Computer are Web Mercator only: their rows are moved for a lon/lat map (`imaging.resample`).
-   Planetary Computer has no maps at all: they are joined from at most MAX_TILES of its tiles.
+   Planetary Computer has no maps at all: they are joined from at most MAX_TILES of its tiles. In UTM, they
+   are made of the original images instead (NAIP's), whose pixels are in UTM.
 3. The parts are laid on the background and encoded. An image that is already final (one part, right
    format and size, nothing showing through) is passed on byte for byte instead.
 
@@ -104,6 +105,33 @@ async def fetch_url(client: httpx.AsyncClient, target: P.Target) -> Fetched:
 # endregion fetch-url
 
 
+# region stac-search
+@dataclass(frozen=True)
+class Originals:
+    """How a product's original images are found: the search for an area, and which of the results to use."""
+
+    body: Callable[[Q.Box], dict]
+    pick: Callable[..., list[P.Original]]
+
+
+async def stac_search(client: httpx.AsyncClient, body: dict) -> list[dict]:
+    """Planetary Computer's images of an area. One retry after a server error."""
+    url = f"{P.catalog()['pc_stac']}/search"
+    r = await client.post(url, json=body)
+    if r.status_code >= 500:
+        await asyncio.sleep(0.3)
+        r = await client.post(url, json=body)
+    if r.status_code == 429:
+        raise UpstreamError(503, "pc: the provider is throttling requests; retry shortly", r.headers.get("retry-after", "60"))
+    if r.status_code != 200:
+        logger.warning("stac search: %d %s", r.status_code, r.content[:200])
+        raise UpstreamError(502, f"pc: the image search answered HTTP {r.status_code}")
+    return r.json()["features"]
+
+
+# endregion stac-search
+
+
 # region tile-cache
 class TileCache:
     """The tiles of recent joined maps, in memory: all there is without CloudFront (local runs)."""
@@ -173,9 +201,9 @@ class Renderer:
     or map (router.resolve, with the collection and query filled in), `fetch` gets it."""
 
     def __init__(self, p: P.Product, query: dict[str, str], resolve, fetch: Fetch, client: httpx.AsyncClient,
-                 hybrid=None, host: str | None = None):
+                 hybrid=None, host: str | None = None, originals=None):
         self.p, self.query, self.resolve, self.fetch = p, query, resolve, fetch
-        self.client, self.hybrid, self.host = client, hybrid, host
+        self.client, self.hybrid, self.host, self.originals = client, hybrid, host, originals
         self.provider = query.get("provider") or p.default_provider
 
     # region map
@@ -207,6 +235,8 @@ class Renderer:
         epsg, (width, height) = req.crs.epsg, part.size
         if not P.intersects(self.p, part.bbox, epsg):
             return Fetched(None), None
+        if self.provider == "pc" and req.crs.projection:
+            return Fetched(None, provider="pc"), await self._from_originals(part.bbox, req.crs, width, height)
         if self.provider == "pc":
             im = await self._joined(part.bbox, epsg, width, height)
             return Fetched(None, provider="pc"), im
@@ -222,6 +252,38 @@ class Renderer:
         return (await self.fetch(target) if target else Fetched(None)), None
 
     # endregion map
+
+    # region join-originals
+    async def _from_originals(self, bbox: Q.Box, crs: Q.Crs, width: int, height: int) -> Image.Image | None:
+        """A map in the CRS of the original images: their own pixels where the map is on their grid. Where the
+        first has no gaps, the others are not asked for."""
+        found = await stac_search(self.client, self.originals.body(Q.convert(bbox, crs, Q.CRS84)))
+        images = self.originals.pick(found, bbox, width, height, crs.epsg)
+        if not images:
+            return None
+        out, gate = I.blank(width, height), asyncio.Semaphore(TILES_AT_ONCE)
+
+        async def one(o: P.Original) -> Image.Image:
+            async with gate:
+                got = await self.fetch(o.target)
+            size = (o.box[2] - o.box[0], o.box[3] - o.box[1])
+            im = await asyncio.to_thread(I.decode, got.body) if got.body else I.blank(*size)
+            if im.size != size:
+                raise UpstreamError(502, f"pc: the provider's image is {im.size}, not {size}")
+            return im
+
+        if images[0].box == (0, 0, width, height):
+            im = await one(images[0])
+            if im.getextrema()[3][0] == 255:
+                return im
+            layers = [im, *await asyncio.gather(*(one(o) for o in images[1:]))]
+        else:
+            layers = await asyncio.gather(*(one(o) for o in images))
+        for o, im in reversed(list(zip(images, layers, strict=True))):
+            out.alpha_composite(im, o.box[:2])
+        return out
+
+    # endregion join-originals
 
     # region join-tiles
     async def _joined(self, bbox: Q.Box, epsg: int, width: int, height: int) -> Image.Image | None:

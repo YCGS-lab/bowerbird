@@ -17,10 +17,12 @@ from urllib.parse import urlencode
 import yaml
 
 from .. import limits as L
+from . import projections as J
 
 PRODUCTS_FILE = Path(os.environ.get("YCGS_PRODUCTS_FILE", Path(__file__).with_name("products.yaml")))
 R = 20037508.342789244  # Web Mercator half-width (m)
 TILE = 512
+GEOGRAPHIC = (4326, 6318)  # EPSG codes of longitudes and latitudes: WGS 84, NAD83(2011)
 UTC = dt.UTC
 
 
@@ -58,6 +60,16 @@ class Product:
     @property
     def bounds(self) -> list[float] | None:
         return self.raw.get("bounds")
+
+    @property
+    def nad83(self) -> list[int]:
+        """EPSG codes of the NAD83 CRSs its maps also come in."""
+        return self.raw.get("nad83") or []
+
+    @property
+    def position(self) -> str:
+        """How its positions relate to WGS 84 and NAD83, where that matters."""
+        return self.raw.get("position") or ""
 
     @property
     def time(self) -> dict[str, Any]:
@@ -248,14 +260,16 @@ def intersects(p: Product, bbox: tuple[float, float, float, float], epsg: int = 
     if not p.bounds:
         return True
     w, s, e, n = p.bounds
+    if epsg in J.PROJECTIONS:
+        bbox = J.to_lonlat(epsg, bbox)
     if epsg == 3857:
         (w, s), (e, n) = lonlat_to_3857(w, s), lonlat_to_3857(e, n)
     return not (bbox[2] <= w or bbox[0] >= e or bbox[3] <= s or bbox[1] >= n)
 
 
 def coords(bbox, epsg: int = 3857) -> str:
-    """minx,miny,maxx,maxy for a provider: to the millimeter, in meters or degrees."""
-    return ",".join(f"{v:.{3 if epsg == 3857 else 9}f}" for v in bbox)
+    """minx,miny,maxx,maxy for a provider: to a millimeter or better, in the CRS's units."""
+    return ",".join(f"{v:.{9 if epsg in GEOGRAPHIC else 3 if epsg == 3857 else 4}f}" for v in bbox)
 
 
 # endregion geometry
@@ -432,6 +446,57 @@ def pc_target(cfg: dict, search_id: str, z: int, x: int, y: int, fmt: str | None
         _combine_all(params, opts.pixel_selection)
     url = f"{catalog()['pc_api']}/mosaic/{search_id}/tiles/WebMercatorQuad/{z}/{x}/{y}@2x.{ext}?{urlencode(_qs(params))}"
     return Target("pc", url=url)
+
+
+MAX_IMAGES = 9  # original images of a map (one of NAIP's is about 6 x 7 km)
+MAX_FOUND = 100
+
+
+def pc_items_body(cfg: dict, per: Period | None, lonlat: tuple[float, float, float, float]) -> dict:
+    """A STAC search for the images of an area, newest first as in the mosaic of `pc_search_body`."""
+    return {**pc_search_body(cfg, per), "bbox": list(lonlat), "limit": MAX_FOUND,
+            "fields": {"include": ["id", "properties.datetime", "properties.proj:bbox", "properties.proj:code",
+                                   "properties.proj:epsg"], "exclude": ["links", "assets", "geometry"]}}
+
+
+@dataclass(frozen=True)
+class Original:
+    """An image's pixels in its own CRS, for the whole pixels of a map (`box`: left, top, right, bottom)
+    that it touches."""
+
+    box: tuple[int, int, int, int]
+    target: Target
+
+
+def pc_originals(p: Product, cfg: dict, found: list[dict], bbox, width: int, height: int, epsg: int) -> list[Original]:
+    """The images stored in this CRS, so that they are never resampled to another. The first is on top: the
+    newest, but one that holds the whole map before the others of its day (no seams then)."""
+    zones, out = set(), []
+    w, s, e, n = bbox
+    dx, dy = (e - w) / width, (n - s) / height
+    for f in found:
+        own = f["properties"]
+        code = int(str(own.get("proj:code") or own.get("proj:epsg")).removeprefix("EPSG:"))
+        zones.add(code)
+        x0, y0, x1, y1 = own["proj:bbox"]
+        box = (max(0, math.floor((x0 - w) / dx + 1e-6)), max(0, math.floor((n - y1) / dy + 1e-6)),
+               min(width, math.ceil((x1 - w) / dx - 1e-6)), min(height, math.ceil((n - y0) / dy - 1e-6)))
+        if code != epsg or box[0] >= box[2] or box[1] >= box[3]:
+            continue
+        area = (w + box[0] * dx, n - box[3] * dy, w + box[2] * dx, n - box[1] * dy)
+        whole = x0 <= w and y0 <= s and x1 >= e and y1 >= n
+        params = {"collection": cfg["collection"], "item": f["id"], "assets": cfg["assets"], **(cfg.get("params") or {}),
+                  "coord_crs": f"EPSG:{epsg}", "dst_crs": f"EPSG:{epsg}"}
+        url = (f"{catalog()['pc_api']}/item/bbox/{coords(area, epsg)}/{box[2] - box[0]}x{box[3] - box[1]}.png"
+               f"?{urlencode(_qs(params))}")
+        out.append((own["datetime"][:10], whole, f["id"], Original(box, Target("pc", url=url))))
+    if found and not out and epsg not in zones:
+        raise ProductError(404, f"{p.id}: the images here are in {' and '.join(f'EPSG:{z}' for z in sorted(zones))}, "
+                                f"not EPSG:{epsg}")
+    if len(out) > MAX_IMAGES or len(found) >= MAX_FOUND:
+        raise ProductError(400, f"{p.id}: zoom in; a map in EPSG:{epsg} is made of the original images, at most "
+                                f"{MAX_IMAGES} of them. Ask for a smaller area, or for another crs")
+    return [o for *_, o in sorted(out, key=lambda v: v[:3], reverse=True)]
 
 
 def xyz_target(p: Product, cfg: dict, per: Period | None, z: int, x: int, y: int, opts: Options) -> Target:

@@ -140,7 +140,8 @@ requirements:
 `/xyz` is a common convention, not an OGC standard.
 
 - **Maps** default to longitude / latitude (CRS84); `crs` can be
-  `EPSG:4326` (latitude first in `bbox` and `Content-Bbox`) or `EPSG:3857`.
+  `EPSG:4326` (latitude first in `bbox` and `Content-Bbox`) or `EPSG:3857`,
+  and for US aerial imagery and elevation also [NAD83](#datums).
   `Content-Crs`, `Content-Bbox` and `Content-Datetime` say what the image
   shows. A missing width or height follows the area's shape on the ground.
   An area without data is a blank image. Without an area: the whole
@@ -149,7 +150,7 @@ requirements:
   Planetary Computer has no maps. The router asks for them through our own
   CloudFront `/xyz` URLs, 6 at a time. A map with a failed tile fails, with
   no holes; the tiles that worked are cached, so asking again only fetches
-  the rest.
+  the rest. NAIP maps in a UTM zone are [original pixels](#datums) instead.
 - **Tiles** have 512 pixels, so their tile matrix set is our own,
   `WebMercatorQuad512` (`/tileMatrixSets/WebMercatorQuad512`): the rows and
   columns of `WebMercatorQuad` with twice the pixels. Declaring the
@@ -160,6 +161,54 @@ requirements:
   basemaps and Planet: they are redirects, and answer 400.
 - **Unknown parameters** are a 400 on `/map` and OGC tiles (Common requires
   it). `/xyz` ignores them.
+
+### Datums <Badge type="warning" text="decision" />
+
+The US imagery and elevation collections are published in **NAD83**, which
+in Connecticut is about 1.2 m from today's WGS 84. ArcGIS servers convert
+between the two. GDAL, QGIS and the Planetary Computer treat them as the
+same by default. So by default, in Web Mercator or longitude / latitude:
+
+| Collections | Positions | Against the original files, opened in GDAL or QGIS |
+|---|---|---|
+| `ct-ortho-*`, `ct-lidar-*` | converted to WGS 84 by the server | about 1 m north (measured: 0.83 to 0.97 m north, 0.15 m west to 0.02 m east) |
+| `3dep-*` | converted to WGS 84 by the server | New Haven: 0.97 m north, 0.09 m west. Varies: Seattle 1.12 m south, 0.62 m east |
+| `naip-*` | NAD83, labeled WGS 84 | none; so about 1 m south of the collections above |
+| all others | WGS 84 | none found (pixels of 10 m to 25 km) |
+
+The defaults stay as they are: the converted layers are the ones closest to
+true WGS 84 (about 0.4 m). No constant offset would align the others, since
+the shift depends on the place. To overlay the original files exactly, ask
+for a **map in NAD83**, which makes the server leave the datum alone:
+
+| `crs`, `bbox-crs` | Collections | Result |
+|---|---|---|
+| `EPSG:6434`, Connecticut state plane (US survey feet) | `ct-ortho-*`, `ct-lidar-*` | the originals' own CRS; on their grid, the 2012, 2019 and 2023 orthos are the original pixels (2019: its 16-bit values as the server's 8-bit ones). 2016 is in place, but resampled |
+| `EPSG:6318`, NAD83(2011) latitude / longitude | those, `3dep-*`, `naip-*` | in place, resampled |
+| `EPSG:26910` to `EPSG:26919`, NAD83 / UTM zones 10 to 19 | `naip-*` | the original pixels, on the originals' grid |
+
+For original pixels, `bbox` must lie on the file's grid, and `width` and
+`height` must be its number of pixels. This is a 900 x 900 pixel piece of the
+2023 orthoimagery (0.25 ft pixels):
+
+```bash
+curl -o ortho.tif "$API/collections/ct-ortho-truecolor/map?datetime=2023&f=tif\
+&crs=EPSG:6434&bbox-crs=EPSG:6434&bbox=954275,676575,954500,676800&width=900&height=900"
+```
+
+- **`bbox` in another datum** is used as it is, without a shift. That moves
+  the area asked for by up to 2 m, never the image in it: `Content-Bbox` and
+  the GeoTIFF's position are in the image's own CRS.
+- **Opening the GeoTIFFs.** In QGIS and GDAL, an `EPSG:6434` file overlays
+  Connecticut's own files, and NAIP. Next to a default (WGS 84) map of the
+  same place it is about 1 m off, because they don't apply the datum shift.
+- **NAIP zones.** Only images stored in the zone asked for are shown, since
+  reprojecting the others would change their pixels. Connecticut is split
+  between zones 18 and 19 at 72° W. An area with images only in other zones
+  is a `404` that names them; one with more than 9 images is a `400`.
+- **Tiles** are Web Mercator only.
+- The router has no PROJ, so `ogc/projections.py` has the two projections'
+  formulas; `tests/test_projections.py` checks them against PROJ (< 0.1 mm).
 
 ### GDAL and QGIS <Badge type="tip" text="standard" />
 
@@ -272,6 +321,7 @@ day, as an empty tile) for a rendered product's tile outside its zooms.
 | `datetime` interval | start before end; at most 366 days, or the product's window (Landsat 366, NISAR 90) | Window medians and means read every scene in the interval |
 | Intervals on other products | `/xyz`: only exactly one time step. Maps and OGC tiles: any, answered with one step in it (`Content-Datetime`) | They show one step at a time |
 | Joined maps (Landsat, NAIP) | 25 tiles | Each uncached tile is a request to the provider |
+| NAIP maps in a UTM zone | 9 original images (each about 6 x 7 km) | Each image is a request to the provider |
 | Image bytes | 4.65 MB (`YCGS_MAX_RESPONSE_BYTES`) | Lambda's 6 MB response, base64 |
 | Dates | 1900-01-01 to a step (raw endpoints: a year) after now | Nothing exists outside; junk dates are uncacheable misses |
 | `items_limit` | 100 granules (titiler-cmr's default) | Each granule is a read per tile |
