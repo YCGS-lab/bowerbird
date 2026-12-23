@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.0 (unreleased)
+## 0.10.0 (2026-12-23)
 
 The API now does what its `/conformance` says, sends the format asked for, and opens in GDAL
 and QGIS. Upgrading: apply the API first, then deploy the website; then purge
