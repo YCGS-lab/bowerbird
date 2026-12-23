@@ -15,7 +15,7 @@ in satellite, aerial and model data at different spatial resolutions:
 
 **Developer documentation:** <https://ycgs-lab.github.io/bowerbird/>
 (source in `docs/`; `just docs` serves it locally). Changes by version: [CHANGELOG.md](CHANGELOG.md)
-(current: 0.11.0).
+(current: 0.11.1).
 
 ## Layout
 
