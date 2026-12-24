@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from collections import OrderedDict
 
@@ -89,7 +90,7 @@ class PMTilesSource:
         bucket, _, self.index_key = index_url.removeprefix("s3://").partition("/")
         self.store = store if store is not None else S3Store(bucket)
         self.index: dict = {}
-        self.loaded = 0.0
+        self.loaded = -math.inf  # not 0: time.monotonic() is under INDEX_TTL_S on a machine that just started
         self.archives: dict[tuple[str, int | None], Archive] = {}
         self.lock = asyncio.Lock()
 
@@ -142,7 +143,5 @@ class PMTilesSource:
 
 
 def _tile_lonlat(x: int, y: int, z: int) -> tuple[float, float]:
-    import math
-
     n = 2**z
     return x / n * 360 - 180, math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / n))))
