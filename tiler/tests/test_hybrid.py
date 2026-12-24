@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -80,3 +81,16 @@ def test_archives_are_cached_by_key_and_size(bucket, monkeypatch):
     monkeypatch.setattr(H, "INDEX_TTL_S", -1)  # reload on the next request
     asyncio.run(src.tile("landsat-truecolor", 12, 1209, 1531, {}))
     assert list(src.archives) == [("landsat-truecolor/20240827T0000.webp.pmtiles", 1234)]
+
+
+def test_index_is_read_on_a_machine_that_just_started(bucket, monkeypatch):
+    """time.monotonic() counts from the machine's start on Linux, so it is only seconds in a new Lambda."""
+    clock = SimpleNamespace(now=5.0)
+    monkeypatch.setattr(H, "time", SimpleNamespace(monotonic=lambda: clock.now))
+    src = H.PMTilesSource("s3://b/index.json", store=bucket)
+    assert asyncio.run(src.tile("landsat-truecolor", 12, 1209, 1531, {})) == (b"RIFF-tile-c", "image/webp")
+    bucket.put("index.json", b'{"products": {}}')
+    clock.now += H.INDEX_TTL_S  # still kept for INDEX_TTL_S
+    assert asyncio.run(src.tile("landsat-truecolor", 12, 1209, 1531, {})) is not None
+    clock.now += 1
+    assert asyncio.run(src.tile("landsat-truecolor", 12, 1209, 1531, {})) is None

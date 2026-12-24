@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.2 (2026-12-24)
+
+- **Pre-generated tiles (`tiler_pmtiles`) are served from a new server's first request.** For up
+  to a minute after its machine started, a new router Lambda didn't read the index of archives and
+  had the providers render every tile: the right images, but slower.
+- Upgrading: apply the API. Nothing to purge or rebuild.
+
 ## 0.11.1 (2026-12-23)
 
 - **Connecticut's 2023 lidar relief** (`ct-lidar-elevation` and `ct-lidar-hillshade`, the default
